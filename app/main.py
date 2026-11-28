@@ -65,6 +65,8 @@ MODES = ("live", "replay")
 PIN_VARIABLE = "RASD_PIN"
 PIN_OFF = "off"
 PIN_PROTECTED = ("/operator", "/api/operator", "/supervisor")
+# Actions on a case are protected too: /api/cases/<number>/<one of these>.
+PIN_PROTECTED_ACTIONS = ("acknowledge", "confirm", "close", "card")
 PIN_TRIES = 5
 PIN_LOCK_SECONDS = 60
 
@@ -111,7 +113,9 @@ def create_app(engine=None, db_path: Path = DEFAULT_DB, now=datetime.now, replay
     @app.middleware("http")
     async def ask_for_the_pin(request: Request, call_next):
         path = request.url.path
-        locked = app.state.pin != PIN_OFF and any(path == p or path.startswith(p + "/") for p in PIN_PROTECTED)
+        parts = path.strip("/").split("/")
+        case_action = len(parts) == 4 and parts[:2] == ["api", "cases"] and parts[3] in PIN_PROTECTED_ACTIONS
+        locked = app.state.pin != PIN_OFF and (case_action or any(path == p or path.startswith(p + "/") for p in PIN_PROTECTED))
         if locked and not hmac.compare_digest(request.cookies.get("rasd_pass", ""), pass_token):
             if path.startswith("/api/"):
                 return problem(401, copy.PIN_NEEDED)

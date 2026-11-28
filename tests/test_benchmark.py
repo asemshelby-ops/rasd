@@ -581,3 +581,19 @@ def test_compare_holdout_leaves_every_field_of_copied_words_out_of_its_record(wi
     saved_fields = set(record["runs"][0]["answers"]["1"])
     assert record["runs"][0]["answers"]["1"]["partial"] is True
     assert not {"number_words", "risk_words", "partial_words"} & saved_fields
+
+
+def test_compare_holdout_saves_no_pilgrim_name_and_no_hotel_that_is_not_in_the_list(with_holdout, monkeypatch):
+    # Everything here is made up. The name and the hotel are words of the message, so the engine keeps them.
+    name, hotel = "زاهد المتخيل", "نزل الواحة المتخيل"
+    text = f"حاج اسمه {name} تايه في {hotel}"
+    reports = [SampleReport(id=i, sent_at=datetime(2026, 12, 23, 9, 0), lang="ar-sa", text=text) for i in (1, 2, 3)]
+    monkeypatch.setattr(benchmark, "load_holdout", lambda: (reports, {i: expected_answer(i) for i in (1, 2, 3)}))
+    monkeypatch.setitem(GOOD_READING, "type", "lost_pilgrim")
+    monkeypatch.setitem(GOOD_READING, "location_kind", "none")
+    monkeypatch.setitem(GOOD_READING, "pilgrim_name", name)
+    monkeypatch.setitem(GOOD_READING, "hotel", hotel)
+    benchmark.main(["--compare-holdout", "claude-sonnet-5-5"])
+    saved = (with_holdout.comparison / "holdout_answers.json").read_text(encoding="utf-8")
+    for private in (name, *name.split(), hotel):
+        assert private not in saved, private

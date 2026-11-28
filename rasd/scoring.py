@@ -41,7 +41,7 @@ CONTENT_FIELDS = ("type", "hotel", "loc_kind", "loc_number", "name", "urgency", 
 PLACE_FIELDS = ("hotel", "loc_kind", "loc_number")
 
 # What Rasd may ask the sender about, in Arabic.
-ASK_LABELS = {"type": "نوع المشكلة", "place": "الغرفة أو الدور", "hotel": "الفندق", "name": "اسم الحاج"}
+ASK_LABELS = {"type": "نوع المشكلة", "place": "الغرفة أو الدور", "hotel": "الفندق", "hotel_confirm": "تأكيد الفندق", "name": "اسم الحاج"}
 
 # The groups each accuracy is shown for.
 LANGUAGE_GROUPS = {

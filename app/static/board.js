@@ -78,9 +78,18 @@
   var lastDrawn = null;
   var pressing = false; // a finger or the mouse is down on the board: do not re-draw under it
 
+  var refreshing = false; // one request at a time: a slow answer must not pile up more behind it
+  var REFRESH_LIMIT_MS = 5000; // a request stuck longer than this is given up, so the board asks again
+
   function refresh() {
-    if (!board || pressing) { return; }
-    fetch("/board/fragment").then(function (r) { return r.text(); }).then(function (html) {
+    if (!board || pressing || refreshing) { return; }
+    refreshing = true;
+    var stop = window.AbortController ? new AbortController() : null;
+    var timer = stop ? setTimeout(function () { stop.abort(); }, REFRESH_LIMIT_MS) : null;
+    fetch("/board/fragment", stop ? { signal: stop.signal } : {}).then(function (r) {
+      if (!r.ok) { throw new Error("board refresh answered " + r.status); } // keep the last good board
+      return r.text();
+    }).then(function (html) {
       if (message && message.textContent === window.RASD.connectionLost) { say(""); }
       var stable = html.replace(/data-now="[^"]*"/, "").replace(/<time id="clock"[^<]*<\/time>/, "");
       if (stable === lastDrawn || pressing) { return; } // nothing changed: leave the page alone
@@ -98,7 +107,10 @@
       pulse(before, after);
       settings();
       tick();
-    }).catch(function () { say(window.RASD.connectionLost); });
+    }).catch(function () { say(window.RASD.connectionLost); }).then(function () {
+      refreshing = false;
+      if (timer) { clearTimeout(timer); }
+    });
   }
 
   if (board) {

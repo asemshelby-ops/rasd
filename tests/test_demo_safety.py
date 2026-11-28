@@ -118,10 +118,11 @@ def test_the_replay_engine_refuses_a_card_that_is_not_the_saved_one():
     assert ReplayEngine().read_card(b"some other picture", "image/png") is None
 
 
-def test_in_replay_a_message_that_was_not_saved_goes_to_the_live_reader():
+def test_in_replay_a_message_that_was_not_saved_never_goes_to_the_live_reader():
+    # Changed by the owner after the outside review of 27 November 2026: replay must not wait for the network.
     live = LiveStandIn()
     report = ReplayEngine(otherwise=lambda: live).read("ما في موية في غرفة 907")
-    assert live.used == ["read"] and report.type == "water"
+    assert live.used == [] and report.type == "unclear" and report.needs_confirmation
 
 
 def test_in_replay_with_no_live_reader_an_unsaved_message_goes_to_the_supervisor():

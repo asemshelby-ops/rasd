@@ -357,7 +357,8 @@ class Store:
     def confirm(self, case_id: int, who: str, at: datetime) -> None:
         """The supervisor confirms a waiting case. What waited for that (a lost card's 24-hour clock) starts now."""
         with self.lock, self.db:
-            self._incident(case_id)
+            if self._incident(case_id).closed_at is not None:
+                raise CaseClosed
             self.db.execute("update cases set waiting = 0 where id = ?", (case_id,))
             self._step(case_id, "assigned", at, who)
             rows = self.db.execute("select received_at, report from reports where case_id = ? order by id", (case_id,)).fetchall()

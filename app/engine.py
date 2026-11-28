@@ -54,8 +54,9 @@ class ReplayEngine:
     `python -m demo.record_scene` was run; the rest of each report (priority,
     owner, deadline) is worked out again from today's tables.
 
-    otherwise() gives the live engine, for a message that is not part of the
-    saved scene. When there is none, such a message goes to the supervisor.
+    A message that is not part of the saved scene goes to the supervisor at
+    once: replay is chosen when the network is bad, so it never waits for it.
+    otherwise() gives the live engine, used only for a card photo taken by a phone.
     """
 
     def __init__(self, scene_folder: Path = SCENE_DIR, otherwise=None):
@@ -71,11 +72,6 @@ class ReplayEngine:
     def read(self, text: str, photo_attached: bool = False) -> Understanding:
         if text in self.readings:
             return build_report(text, self.readings[text], photo_attached=photo_attached)
-        if self.otherwise is not None:
-            try:
-                return self.otherwise().read(text, photo_attached=photo_attached)
-            except Exception:  # no key, no network: whatever it is, a person reads the message
-                pass
         return not_understood("replay mode: this message is not part of the saved scene", photo_attached=photo_attached)
 
     def transcribe(self, audio: bytes, filename: str) -> str:

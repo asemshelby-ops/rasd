@@ -28,24 +28,48 @@
     return li;
   }
 
+  // Longer than the server's worst case (speech to text, then a reading tried twice), so a slow answer is not cut off.
+  var SEND_LIMIT_MS = 60000;
+
   function post(url, body) {
-    return fetch(url, { method: "POST", body: body }).then(function (r) {
+    var stop = window.AbortController ? new AbortController() : null;
+    var timer = stop ? setTimeout(function () { stop.abort(); }, SEND_LIMIT_MS) : null;
+    var asked = stop ? { method: "POST", body: body, signal: stop.signal } : { method: "POST", body: body };
+    return fetch(url, asked).then(function (r) {
+      if (timer) { clearTimeout(timer); }
       return r.json().then(function (data) { return { ok: r.ok, data: data }; });
+    }, function (problem) {
+      if (timer) { clearTimeout(timer); }
+      throw problem;
     });
   }
 
   // Sends, and remembers what was sent: when the network fails, "send again" sends the same thing.
   var resend = document.getElementById("resend");
   var lastSend = null;
+  var sendButton = form.querySelector('button[type="submit"]');
   resend.textContent = T.resend;
+  // While a request is on its way, the buttons that would send another one wait.
+  function busy(on) {
+    sendButton.disabled = on;
+    record.disabled = on;
+    resend.disabled = on;
+    say(on ? T.sending : "");
+  }
   function send(url, body, after) {
     lastSend = function () { send(url, body, after); };
     resend.hidden = true;
+    busy(true);
     post(url, body).then(function (result) {
+      busy(false);
       lastSend = null;
       show(result);
       if (after) { after(result); }
-    }).catch(function () { say(T.sendFailed); resend.hidden = false; });
+    }).catch(function (problem) {
+      busy(false);
+      say(problem && problem.name === "AbortError" ? T.sendTimeout : T.sendFailed);
+      resend.hidden = false;
+    });
   }
   resend.addEventListener("click", function () { if (lastSend) { lastSend(); } });
 
@@ -123,7 +147,7 @@
     question.textContent = data.question.text;
     reply.appendChild(document.createElement("br"));
     reply.appendChild(question);
-    function send(value) {
+    function sendReply(value) { // not "send": that name is the outer function this one calls
       var body = new FormData();
       body.append("reply", value);
       bubble(value, true);
@@ -135,7 +159,7 @@
         var button = document.createElement("button");
         button.type = "button";
         button.textContent = option;
-        button.addEventListener("click", function () { send(option); });
+        button.addEventListener("click", function () { sendReply(option); });
         box.appendChild(button);
       });
     } else {
@@ -145,7 +169,7 @@
       var ok = document.createElement("button");
       ok.type = "button";
       ok.textContent = "أرسل الرد";
-      ok.addEventListener("click", function () { if (input.value.trim()) { send(input.value.trim()); } });
+      ok.addEventListener("click", function () { if (input.value.trim()) { sendReply(input.value.trim()); } });
       box.appendChild(input);
       box.appendChild(ok);
     }

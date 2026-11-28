@@ -112,3 +112,95 @@ def test_the_board_is_readable_on_the_big_screen_and_the_phone_page_does_not_scr
     assert box["x"] >= 0 and box["x"] + box["width"] <= BIG_SCREEN[0], "the case card goes past the edge of the screen"
 
     assert phone.evaluate(SIDEWAYS_SCROLL) <= 0, "the phone page scrolls sideways at 390 wide"
+
+
+def test_tapping_an_ask_back_option_posts_the_answer_and_completes_the_report(open_page, site):
+    """Live mode with a stand-in reading (no paid call): the type is unclear, so the page asks and shows buttons."""
+    from rasd.schema import TYPES
+    from rasd.understand import Reading, build_report
+
+    unclear = Reading(
+        type="unclear", hotel="", location_kind="room", number_words="412", location_number="412", pilgrim_name="",
+        risks=[], partial_words="", confidence="high",
+    )  # fmt: skip
+    site.engine.read = lambda text, photo_attached=False: build_report(text, unclear, photo_attached=photo_attached)
+
+    phone = open_page(REPORT_PAGE, *PHONE, phone=True)
+    answers = []
+    phone.on("request", lambda r: answers.append(r.url) if r.url.endswith("/answer") else None)
+    phone.fill("#text", "فيه شي في غرفة 412")  # invented
+    phone.get_by_role("button", name=copy.SEND).click()
+    option = phone.locator("#chat .options button", has_text=TYPES["water"])
+    expect(option).to_be_visible(timeout=8000)
+    option.click()
+
+    expect(phone.locator("#chat li.theirs")).to_have_count(2, timeout=8000)  # the answer to the reply came back
+    assert len(answers) == 1, f"the answer was posted {len(answers)} times"
+    expect(phone.locator("#chat .options")).to_have_count(0)
+    expect(phone.locator("#chat li.theirs").last).to_contain_text(TYPES["water"])
+
+
+def a_case_on_the_board(open_page, site):
+    """The board with one case on it, sent in live mode through a stand-in reading (no paid call)."""
+    from rasd.understand import Reading, build_report
+
+    water = Reading(
+        type="water", hotel="", location_kind="room", number_words="412", location_number="412", pilgrim_name="",
+        risks=[], partial_words="", confidence="high",
+    )  # fmt: skip
+    site.engine.read = lambda text, photo_attached=False: build_report(text, water, photo_attached=photo_attached)
+    board = open_page("/board", *BIG_SCREEN)
+    sent = board.request.post(site.url + "/api/reports", form={"text": "ما في موية في غرفة 412", "hotel": scene.REPORTING_HOTEL})
+    assert sent.ok
+    expect(board.locator("article[data-case]")).to_have_count(1, timeout=8000)
+    return board
+
+
+def test_a_failed_board_refresh_keeps_the_last_good_board(open_page, site):
+    board = a_case_on_the_board(open_page, site)
+    board.route("**/board/fragment", lambda route: route.fulfill(status=500, body="Internal Server Error"))
+    expect(board.locator("#board-message")).to_have_text(copy.CONNECTION_LOST, timeout=5000)
+    expect(board.locator("article[data-case]")).to_have_count(1)
+    assert "Internal Server Error" not in board.locator("#board").inner_text()
+
+
+def test_the_board_does_not_ask_again_while_a_refresh_is_still_on_its_way(open_page, site):
+    board = a_case_on_the_board(open_page, site)
+    held = []
+    board.route("**/board/fragment", lambda route: held.append(route))  # never answered while the test waits
+    board.wait_for_timeout(3500)  # the board asks every second
+    asked = len(held)
+    for route in held:
+        route.abort()
+    assert asked == 1, f"the board asked {asked} times while the first request was still on its way"
+
+
+def test_while_a_report_is_on_its_way_the_buttons_wait_and_the_page_says_it_is_sending(open_page, site):
+    phone = open_page(REPORT_PAGE, *PHONE, phone=True)
+    held = []
+    phone.route("**/api/reports", lambda route: held.append(route))
+    phone.fill("#text", "ما في موية في غرفة 412")  # invented
+    send = phone.get_by_role("button", name=copy.SEND)
+    send.click()
+    expect(phone.locator("#report-message")).to_have_text(copy.SENDING)
+    for button in (send, phone.locator("#record"), phone.locator("#resend")):
+        expect(button).to_be_disabled()
+    held[0].abort()
+    expect(send).to_be_enabled()
+    expect(phone.locator("#record")).to_be_enabled()
+
+
+def test_a_report_that_gets_no_answer_in_time_stops_waiting_and_says_so(open_page, site):
+    phone = open_page(REPORT_PAGE, *PHONE, phone=True)
+    phone.clock.install()
+    held = []
+    phone.route("**/api/reports", lambda route: held.append(route))
+    phone.fill("#text", "ما في موية في غرفة 412")  # invented
+    phone.get_by_role("button", name=copy.SEND).click()
+    expect(phone.locator("#report-message")).to_have_text(copy.SENDING)
+    phone.clock.fast_forward(61_000)
+    expect(phone.locator("#report-message")).to_have_text(copy.SEND_TIMEOUT)
+    expect(phone.locator("#resend")).to_be_visible()
+    expect(phone.locator("#resend")).to_be_enabled()
+    for route in held:
+        route.abort()

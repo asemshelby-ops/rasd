@@ -254,9 +254,11 @@ Decided by the owner on 26 November 2026, after the morning report (built and te
   Everyday output goes to `results/` (git-ignored); the comparisons that run
   once are kept in `comparison/`.
 - **Speech to text** (step 5): Claude takes no audio. Use OpenAI
-  `gpt-4o-transcribe` (approved, pay-as-you-go, $0.006 per minute) and keep
-  free local Whisper as an offline fallback. The benchmark runs both on the
-  same recordings and compares them. Recordings go in `data/audio/`, named by
+  `gpt-4o-transcribe` (approved, pay-as-you-go, $0.006 per minute). A free
+  local Whisper fallback was planned but is NOT built: the only offline path
+  is the saved transcripts of the demo scene (`rasd/voice.py`,
+  `SavedTranscripts`). The benchmark does not run speech to text at all; a
+  comparison on recordings is not built either. Recordings go in `data/audio/`, named by
   report number (`07.m4a`, or `07_a.m4a` for a second speaker). The team will
   record 50 voice messages. No real recordings exist yet, so any synthetic
   audio test only proves the plumbing, not accuracy.

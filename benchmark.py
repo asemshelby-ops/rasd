@@ -40,6 +40,7 @@ import anthropic
 
 from rasd.cost import MAX_RUN_COST_USD, cost_usd
 from rasd.data import EXPECTED_STAGE, load_expected, load_holdout, load_reports
+from rasd.routing import HOTELS
 from rasd.scoring import Holdout, Run, render, render_comparison, render_holdout, render_stability
 from rasd.understand import DEFAULT_MODEL, KEY_VARIABLE, make_client, understand
 
@@ -56,6 +57,8 @@ RETRIES = 6
 
 # Words copied from a message. They are left out of anything saved about holdout reports.
 WORDS_FROM_THE_MESSAGE = ("number_words", "risk_words", "partial_words")
+# Never saved from a holdout run: the words above and the pilgrim's name. A hotel is saved only from the team's list.
+HOLDOUT_LEFT_OUT = WORDS_FROM_THE_MESSAGE + ("pilgrim_name",)
 
 
 def check_access(client, model: str) -> None:
@@ -144,11 +147,15 @@ def holdout_comparison_was_recorded() -> bool:
 def answers_as_json(runs: list[Run], recorded_at: str, note: str, leave_out=()) -> str:
     """What each model answered for each report, so a comparison can be checked later.
 
-    leave_out names the fields that must not be saved.
+    leave_out names the fields that must not be saved. A hotel that is not in the team's list is
+    text from the message, so it is never saved.
     """
 
     def as_saved(answer) -> dict:
-        return {field: value for field, value in dataclasses.asdict(answer).items() if field not in leave_out}
+        saved = {field: value for field, value in dataclasses.asdict(answer).items() if field not in leave_out}
+        if saved.get("hotel") not in HOTELS:
+            saved["hotel"] = None
+        return saved
 
     return json.dumps(
         {
@@ -280,9 +287,9 @@ def holdout_comparison(client, larger: str, holdout_set):
     # The raw answers are saved first: this run is not repeated, so nothing may be lost.
     recorded_at = _now()
     COMPARISON_DIR.mkdir(exist_ok=True)
-    note = "Raw answers of the model comparison on the holdout reports. Words copied from the messages are left out."
+    note = "Raw answers of the model comparison on the holdout reports. Words copied from the messages, names and unlisted hotels are left out."
     (COMPARISON_DIR / "holdout_answers.json").write_text(
-        answers_as_json(runs, recorded_at, note, leave_out=WORDS_FROM_THE_MESSAGE), encoding="utf-8"
+        answers_as_json(runs, recorded_at, note, leave_out=HOLDOUT_LEFT_OUT), encoding="utf-8"
     )
     saved = [Path(COMPARISON_DIR.name) / "holdout_answers.json"]
 

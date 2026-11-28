@@ -106,19 +106,22 @@ class FirstThatWorks:
         self.transcribers = transcribers
 
     def transcribe(self, audio: bytes, filename: str) -> str:
-        problem, first_problem, heard_nothing = VoiceError("no transcriber is set up"), None, False
+        failures, heard_nothing = [], False  # (was it the saved notes, the error), in order
         for transcriber in self.transcribers:
             try:
                 text = transcriber.transcribe(audio, filename)
             except VoiceError as e:
-                problem = first_problem = first_problem or e  # the first failure says the most
+                failures.append((isinstance(transcriber, SavedTranscripts), e))
                 continue
             if text.strip():
                 return text
             heard_nothing = True  # it answered, with no words: let the next one try
         if heard_nothing:
             return ""
-        raise problem
+        if not failures:
+            raise VoiceError("no transcriber is set up")
+        # The first failure says the most, but "not a saved note" says nothing when a live service failed too.
+        raise next((e for saved, e in failures if not saved), failures[0][1])
 
 
 def make_transcriber(saved_folder: Path | None = None) -> Transcriber:
