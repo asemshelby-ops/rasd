@@ -204,3 +204,45 @@ def test_a_report_that_gets_no_answer_in_time_stops_waiting_and_says_so(open_pag
     expect(phone.locator("#resend")).to_be_enabled()
     for route in held:
         route.abort()
+
+
+def test_after_a_reload_the_phone_can_still_answer_the_question_and_send_the_card(open_page, site):
+    """The owner's decision 122: the sender's token is kept in the phone's browser, per report."""
+    from app.engine import ReplayEngine
+    from rasd.elm import SimulatedElm
+    from rasd.schema import TYPES
+    from rasd.understand import Reading, build_report
+
+    def reading(text):
+        place = dict(location_kind="none", number_words="", location_number="")
+        if "تايه" not in text:
+            place = dict(location_kind="room", number_words="412", location_number="412")
+        return Reading(
+            type="lost_pilgrim" if "تايه" in text else "unclear", hotel="", pilgrim_name="", risks=[],
+            partial_words="", confidence="high", **place,
+        )  # fmt: skip
+
+    mock_card = ReplayEngine().card  # the saved mock card: the simulated lookup knows its holder
+    site.engine.read = lambda text, photo_attached=False: build_report(text, reading(text), photo_attached=photo_attached)
+    site.engine.read_card = lambda image, media_type: mock_card
+    site.engine.elm = SimulatedElm()
+
+    phone = open_page(REPORT_PAGE, *PHONE, phone=True)
+    for words in ("عندنا حاج تايه في المكتب", "فيه شي في غرفة 412"):  # invented
+        phone.fill("#text", words)
+        phone.get_by_role("button", name=copy.SEND).click()
+        expect(phone.locator("#report-message")).to_be_hidden(timeout=8000)
+    option = phone.locator("#chat .options button", has_text=TYPES["water"])
+    expect(option).to_be_visible(timeout=8000)
+    expect(phone.locator("#card-button")).to_be_visible()
+
+    phone.reload()
+    expect(option).to_be_visible(timeout=5000)
+    expect(phone.locator("#card-button")).to_be_visible()
+
+    with phone.expect_response("**/answer") as answered:
+        option.click()
+    assert answered.value.status == 200
+    with phone.expect_response("**/card") as carded:
+        phone.set_input_files("#card-photo", files=[{"name": "card.png", "mimeType": "image/png", "buffer": b"a card photo"}])
+    assert carded.value.status == 200 and carded.value.json()["identified"] is True

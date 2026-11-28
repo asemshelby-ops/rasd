@@ -43,11 +43,18 @@ _DIGIT_RUN = re.compile(r"(?<![0-9])[+(]*[0-9](?:[ \-.()]{0,3}[0-9])*\)?")
 _PRIVATE_DIGITS = 8
 
 
+# Country codes of the pilgrims' phones (owner's decision 121): a run whose FIRST GROUP is one of these is
+# always a phone ("966 551 234 567"). Only a whole first group counts, so "غرف 201 202 203" stays.
+_COUNTRY_CODES = {"966", "971", "92", "20", "62", "91", "880"}
+
+
 def _is_room_list(run: str) -> bool:
     """"101 102 103": two or more groups of the same length, 3 or 4 digits each, none starting with 0.
     "2123 456 789" (an iqama) and "055 123 4567" (a phone) have groups of different lengths."""
     groups = re.findall(r"[0-9]+", run)
     lengths = {len(group) for group in groups}
+    if groups and groups[0] in _COUNTRY_CODES:
+        return False
     return (
         len(groups) > 1 and len(lengths) == 1 and lengths <= {3, 4}
         and not any(group.startswith("0") for group in groups) and not run.startswith(("+", "("))

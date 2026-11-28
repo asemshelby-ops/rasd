@@ -150,8 +150,11 @@ def _is_place_word(word: str, kind: str) -> bool:
 
 # Words glued to the front of a spoken number: "بخمس", "لثلاث", "بالثالث".
 _GLUED_TO_NUMBER = ("بال", "لل", "كال", "فال", "ب", "ل", "ك", "ف")
-# "مية" alone is water in the dialect ("ما في مية"); it is a hundred only inside a longer number.
+# "مية" alone is water in the dialect ("ما في مية"); it is a hundred inside a longer number, or right after
+# a place word ("غرفة مية"), where it is read as 100 and must be confirmed by a person (owner's decision 119).
 _WATER = {"ميه", "مية"}
+# "مرة ثانية", "ثاني مرة", "للمرة الثالثة" mean "again": an ordinal next to "مرة" is not a number (decision 120).
+_TIME_WORD = {"مره"}
 
 
 def _number_word(word: str) -> str | None:
@@ -166,9 +169,10 @@ def _number_word(word: str) -> str | None:
     return None
 
 
-def _numbers_in(message: str) -> list[tuple[str, str, str]]:
+def _numbers_in(message: str) -> list[tuple[str, str, str, bool]]:
     """Every number in the message, written in digits or said in words: (its digits, the word right
-    before it with "رقم" skipped, the word right after it). Glued words count: "بغرفه412", "5ساعات"."""
+    before it with "رقم" skipped, the word right after it, whether a person must confirm it).
+    Glued words count: "بغرفه412", "5ساعات"."""
     words = normalise(message).split()
 
     def before(i: int) -> str:
@@ -182,7 +186,7 @@ def _numbers_in(message: str) -> list[tuple[str, str, str]]:
         if parts:
             glued_before, digits, glued_after = parts.groups()
             after = glued_after or (words[i + 1] if i + 1 < len(words) else "")
-            found.append((digits, glued_before or before(i), after))
+            found.append((digits, glued_before or before(i), after, False))
             i += 1
             continue
         end = i
@@ -193,9 +197,16 @@ def _numbers_in(message: str) -> list[tuple[str, str, str]]:
         if not taken:
             i += 1
             continue
-        if not (taken == 1 and said[0] in _WATER):
-            after = words[i + taken] if i + taken < len(words) else ""
-            found.append((spoken_number(" ".join(said[:taken])), before(i), after))
+        after = words[i + taken] if i + taken < len(words) else ""
+        alone = said[0] if taken == 1 else None
+        after_place = any(before(i) and _is_place_word(before(i), place) for place in PLACE_WORDS)
+        again = alone and _look_up(alone)[0] == "ordinal" and (
+            _is_word_of(words[i - 1] if i > 0 else "", _TIME_WORD) or _is_word_of(after, _TIME_WORD)
+        )
+        if alone in _WATER and after_place:
+            found.append(("100", before(i), after, True))  # "غرفة مية": a hundred, for a person to confirm
+        elif alone not in _WATER and not again:
+            found.append((spoken_number(" ".join(said[:taken])), before(i), after, False))
         i += taken
     return found
 
@@ -209,10 +220,10 @@ def place_number_confirmed(message: str, number: str, kind: str) -> bool:
     if not number or kind not in PLACE_WORDS:
         return False
     found = _numbers_in(message)
-    if {digits for digits, _, _ in found} != {number}:
+    if {digits for digits, _, _, _ in found} != {number}:
         return False
-    for _, word_before, word_after in found:
-        if word_after and _is_word_of(word_after, _COUNT_WORDS):
+    for _, word_before, word_after, must_confirm in found:
+        if must_confirm or (word_after and _is_word_of(word_after, _COUNT_WORDS)):
             return False
         named = next((place for place in PLACE_WORDS if word_before and _is_place_word(word_before, place)), None)
         if named not in (None, kind):

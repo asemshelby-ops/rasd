@@ -14,10 +14,24 @@
   var cardButton = document.getElementById("card-button");
   var record = document.getElementById("record");
   var message = document.getElementById("report-message");
-  var lastCase = null;
+  var lastCase = null; // the latest lost-pilgrim case this phone reported: the card photo goes to it
   // The token the server gives each report this phone sent: only it may answer the report or send its card.
-  var tokens = {}; // report number -> token
-  var caseTokens = {}; // case number -> the token of a report of this phone in that case
+  // It is kept in this browser, per report, so a reload keeps the open question and the card button
+  // (owner's decision 122). A browser that refuses storage still works until the page is reloaded.
+  var STORE_KEY = "rasd-reports";
+  var KEEP = 20; // the latest reports kept on this phone
+  var saved = {}; // report number -> {token, caseId, type, message, question, identified}
+  try { saved = JSON.parse(window.localStorage.getItem(STORE_KEY)) || {}; } catch (e) { saved = {}; }
+  function keep() {
+    var ids = Object.keys(saved).map(Number).sort(function (a, b) { return b - a; });
+    ids.slice(KEEP).forEach(function (id) { delete saved[id]; });
+    try { window.localStorage.setItem(STORE_KEY, JSON.stringify(saved)); } catch (e) { /* storage refused: memory only */ }
+  }
+  function tokenOfReport(reportId) { return (saved[reportId] && saved[reportId].token) || ""; }
+  function tokenOfCase(caseId) {
+    for (var id in saved) { if (saved[id].caseId === caseId && saved[id].token) { return saved[id].token; } }
+    return "";
+  }
 
   function say(words) { message.textContent = words || ""; message.hidden = !words; }
 
@@ -133,12 +147,24 @@
     if (!result.ok) { say((result.data && result.data.message) || T.wrong); return; }
     say("");
     var data = result.data;
-    if (data.token && data.report_id) { tokens[data.report_id] = data.token; }
-    if (data.case_id && tokens[data.report_id]) { caseTokens[data.case_id] = tokens[data.report_id]; }
+    if (data.report_id && (data.token || saved[data.report_id])) {
+      var entry = saved[data.report_id] || {};
+      entry.token = data.token || entry.token;
+      entry.caseId = data.case_id || entry.caseId;
+      entry.type = data.type || entry.type;
+      entry.message = data.message;
+      entry.question = data.question || null;
+      saved[data.report_id] = entry;
+      keep();
+    }
+    if (data.identified) {
+      for (var id in saved) { if (saved[id].caseId === lastCase) { saved[id].identified = true; } }
+      keep();
+    }
     if (data.heard) { bubble(T.heard + ": " + data.heard, true); }
     var reply = bubble(data.message, false);
     if (data.identified) { cardButton.hidden = true; return; }
-    if (data.case_id) { lastCase = data.case_id; }
+    if (data.case_id && data.type === "lost_pilgrim") { lastCase = data.case_id; } // the card is for this case only
     // The card step is now possible: one suggestion button appears above the text box. The "+" stays closed.
     if (data.type === "lost_pilgrim") { cardButton.hidden = false; }
     if (data.question) { ask(reply, data); }
@@ -155,7 +181,7 @@
     function sendReply(value) { // not "send": that name is the outer function this one calls
       var body = new FormData();
       body.append("reply", value);
-      body.append("token", tokens[data.report_id] || "");
+      body.append("token", tokenOfReport(data.report_id));
       bubble(value, true);
       box.remove();
       send("/api/reports/" + data.report_id + "/answer", body);
@@ -181,6 +207,16 @@
     }
     reply.appendChild(box);
   }
+
+  // After a reload: the open questions come back, and the card button for a lost pilgrim not yet identified.
+  Object.keys(saved).map(Number).sort(function (a, b) { return a - b; }).forEach(function (id) {
+    var entry = saved[id];
+    if (entry.question) { ask(bubble(entry.message, false), { report_id: id, question: entry.question }); }
+    if (entry.type === "lost_pilgrim" && !entry.identified && entry.caseId) {
+      lastCase = entry.caseId;
+      cardButton.hidden = false;
+    }
+  });
 
   // A phone photo is several megabytes: too slow over a hotspot and too large for the card reader.
   // It is made smaller on the phone before it is sent. If that cannot be done, the photo goes as it is.
@@ -230,7 +266,7 @@
     shrink(chosen, function (small) {
       var body = new FormData();
       body.append("photo", small, "card.jpg");
-      body.append("token", caseTokens[lastCase] || "");
+      body.append("token", tokenOfCase(lastCase));
       send("/api/cases/" + lastCase + "/card", body, function (result) {
         if (result.ok && result.data.notification) { bubble(result.data.notification, false); }
       });

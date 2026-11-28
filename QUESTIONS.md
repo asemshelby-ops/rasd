@@ -635,3 +635,45 @@ until the owner writes them.
      `DEMO.md` say the card is photographed from the phone that sent the
      report, and that the PIN is entered in the big-screen browser.
 
+## Owner's decisions of 28 November 2026, after decision 117
+
+The owner numbered these 119 to 122. Those numbers were already used above
+(118 to 121 record the items of the same review), so they are recorded here as
+122 to 125, with the owner's number beside each.
+
+122. **The four choices under 117 are confirmed, with one change** (owner's
+     decision 119). Confirmed: a short word glued to a spoken number counts
+     ("بخمس"); "0412" is not the same number as 412; numbers hidden by the
+     privacy rules are not counted. Changed: "مية" alone means water, except
+     right after a place word of a location kind ("غرفة مية", "الدور مية"),
+     where it is read as 100 and the report goes to the supervisor to
+     confirm, whatever else holds. So "غرفة مية لا قصدي 412" no longer
+     confirms room 412.
+123. **"Again" is not a number** (owner's decision 120). "مرة ثانية",
+     "مره ثانيه", "ثاني مرة", "مرة ثالثة", "للمرة الثالثة", "المرة الثانية"
+     and the like mean "again": an ordinal right before or after "مرة" is not
+     counted as a number. Benchmark reports 6 and 24 revealed this: after
+     decision 117 each went to the supervisor for no reason, because "مرة
+     ثانية" was read as a second number. This is a fact of the language, not
+     tuning to the test: an ordinal elsewhere ("الدور الثاني") is still a
+     number. The reports' text was not used in the code or the tests.
+124. **A known country code makes a run a phone** (owner's decision 121). A
+     digit run whose first group is 966, 971, 92, 20, 62, 91 or 880, or that
+     starts with "+" or "00", is always a phone, even when its groups look
+     like a list of rooms: "966 551 234 567" is hidden. Reading of the
+     decision, for the owner to confirm: the country code must be the whole
+     first group. Read as "the digits begin with", the rule would also hide
+     ordinary room lists such as "غرف 201 202 203" (20 is Egypt) or
+     "غرف 920 921 922"; these stay. Its limit: a list of rooms that starts
+     with room 966, 971 or 880 is hidden and reaches the supervisor without
+     its rooms.
+125. **The sender's token survives a reload** (owner's decision 122). The
+     reporting page keeps, in the phone browser's storage, for each of its
+     latest 20 reports: the token, the case, the type, the reply and the open
+     question. Every access is wrapped in try/catch; a browser that refuses
+     storage still works until the page is reloaded. After a reload the open
+     questions come back with their buttons, and the card button comes back
+     for a lost pilgrim not yet identified. The e2e test of this found a
+     second bug, now fixed: the card photo went to the phone's latest case of
+     any type; it now goes to its latest lost-pilgrim case only.
+

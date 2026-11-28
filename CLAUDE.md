@@ -98,7 +98,9 @@ Confirmed by the owner on 25 November 2026 (before the run):
   and a place word before it, if any, is for the same kind of place. Quoted
   words that read as another number always send the report to the
   supervisor. More needless referrals are accepted; a wrong number never
-  passes silently.
+  passes silently. "مية" alone is water, except right after a place word,
+  where it is a hundred for a person to confirm; an ordinal next to "مرة"
+  ("مرة ثانية") means "again" and is not a number (decisions 122 and 123).
 - Priority comes from the team's tables, not from the model. **This is a team
   decision based on the pilgrim's journey. It is not tuning to the test.**
 

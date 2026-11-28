@@ -53,6 +53,29 @@ def test_lists_of_rooms_and_small_numbers_stay(text):
     assert redact(text)[0] == text
 
 
+# --- the owner's decision 121 (QUESTIONS.md 124): a run that starts with a country code is always a phone ----------
+
+
+@pytest.mark.parametrize(
+    "text, secret",
+    [
+        ("جواله 966 551 234 567", "551"),
+        ("جواله 971 501 234 567", "501"),
+        ("جواله 92 300 123 456", "300"),
+        ("جواله 880 171 234 567", "171"),
+        ("جواله 00966 551 234 567", "551"),
+    ],
+)
+def test_a_run_starting_with_a_country_code_is_a_phone_even_if_it_looks_like_rooms(text, secret):
+    safe, private = redact(text)
+    assert secret not in safe and private.other
+
+
+@pytest.mark.parametrize("text", ["غرف 101 102 103", "غرف 201 202 203", "غرف 920 921 922", "غرف 621 622 623"])
+def test_room_lists_whose_first_room_only_begins_like_a_country_code_stay(text):
+    assert redact(text)[0] == text
+
+
 # --- D. the sender's token answers the question and sends the card; the board signs with its saved name -------------
 
 from datetime import datetime  # noqa: E402

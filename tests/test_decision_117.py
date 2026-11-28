@@ -76,3 +76,45 @@ def test_the_only_number_with_nothing_against_it_is_confirmed(message, kind, num
 def test_anything_else_goes_to_the_supervisor(message, kind, number, words):
     report = read_as(message, kind, number, words)
     assert not confirmed(report) and report.needs_confirmation
+
+
+# --- the owner's decision 119 (QUESTIONS.md 122): "مية" right after a place word is a hundred, and is checked --------
+
+
+@pytest.mark.parametrize("message", ["غرفة مية ما فيها كهرباء", "الكهرباء طافية في الدور مية"])
+def test_mia_right_after_a_place_word_is_read_as_a_hundred_and_goes_to_the_supervisor(message):
+    kind = "floor" if "الدور" in message else "room"
+    report = read_as(message, kind, "100", "مية")
+    assert not confirmed(report) and report.needs_confirmation
+
+
+def test_mia_right_after_a_place_word_counts_as_another_number():
+    # Read as water, "مية" would leave 412 as the only number and confirm it; as a hundred it is a second number.
+    assert not confirmed(read_as("غرفة مية لا قصدي 412", "room", "412", "412"))
+
+
+def test_mia_alone_elsewhere_is_still_water():
+    assert confirmed(read_as("ما في مية في غرفة 412", "room", "412", "412"))
+
+
+# --- the owner's decision 120 (QUESTIONS.md 123): "مرة ثانية" means again, it is not a number -------------------------
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "المكيف خرب مرة ثانية في غرفة 518",
+        "مره ثانيه الموية مقطوعة في غرفة 518",
+        "ثاني مرة يخرب المكيف في غرفة 518",
+        "للمرة الثالثة المكيف خربان في غرفة 518",
+        "المكيف خرب مرة ثالثة في غرفة 518",
+        "غرفة 518 المكيف رجع خرب المرة الثانية",
+    ],
+)
+def test_again_is_not_a_second_number(message):
+    assert confirmed(read_as(message, "room", "518", "518"))
+
+
+def test_an_ordinal_that_is_not_about_again_is_still_a_number():
+    assert confirmed(read_as("الإضاءة طافية في الدور الثاني", "floor", "2", "الثاني"))
+    assert not confirmed(read_as("غرفة 518 في الدور الثاني", "room", "518", "518"))
