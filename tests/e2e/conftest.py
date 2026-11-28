@@ -26,7 +26,7 @@ LOOPBACK = {"127.0.0.1", "::1", "localhost"}
 
 
 class NoPaidCalls:
-    """Stands where the live engine would be. Replay mode falls back to it only for a card photo that is not the saved one."""
+    """Stands where the live engine would be. Replay mode never calls it: anything not in the saved scene goes to the supervisor."""
 
     def __init__(self):
         self.asked = []

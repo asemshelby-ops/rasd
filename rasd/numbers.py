@@ -112,6 +112,44 @@ def contains_name(message: str, name: str) -> bool:
     return False
 
 
+# The words for each numbered place, as normalise() writes them, without "ال" or a glued short word.
+PLACE_WORDS = {
+    "room": {"غرفه", "روم", "room", "جناح", "کمرہ", "کمره"},
+    "floor": {"دور", "طابق", "floor"},
+    "elevator": {"مصعد", "اصنصير", "اسانسير", "لفت", "لفٹ", "elevator", "lift"},
+}
+# Words that may stand between the place word and its number: "غرفة رقم 412", "کمرہ نمبر 412".
+_NUMBER_LABELS = {"رقم", "رقمها", "رقمه", "نمبر", "no", "number", "num"}
+
+
+def _is_place_word(word: str, kind: str) -> bool:
+    for form in unglued(word.lower()):
+        if form in PLACE_WORDS[kind] or (form.startswith("ال") and form[2:] in PLACE_WORDS[kind]):
+            return True
+    return False
+
+
+def number_after_place_word(message: str, number: str, kind: str) -> bool:
+    """True if the message writes this number in digits right after a word for that kind of place.
+
+    "غرفة 412", "بالغرفة رقم ٤١٢", "رقم الغرفة 412", "بغرفة412" and "floor 3" count;
+    "من 5 ساعات في الدور الثالث" does not count for 5, and "غرفة 412 في الدور 3" not for room 3.
+    """
+    if not number or kind not in PLACE_WORDS:
+        return False
+    words = normalise(message).split()
+    for i, word in enumerate(words):
+        glued = re.fullmatch(r"(\D+?)([0-9]+)", word)  # "بغرفه412"
+        if glued and glued.group(2) == number and _is_place_word(glued.group(1), kind):
+            return True
+        if word != number or i == 0:
+            continue
+        before = i - 2 if words[i - 1].lower() in _NUMBER_LABELS and i > 1 else i - 1  # skip "رقم"
+        if _is_place_word(words[before], kind):
+            return True
+    return False
+
+
 def contains_number(message: str, number: str) -> bool:
     """True if the message has exactly this number written in digits.
 

@@ -159,7 +159,7 @@ def create_app(engine=None, db_path: Path = DEFAULT_DB, now=datetime.now, replay
         if replay is None:
             from app.engine import ReplayEngine
 
-            replay = ReplayEngine(otherwise=live_engine)
+            replay = ReplayEngine()
         return replay
 
     def mode() -> str:
@@ -238,6 +238,14 @@ def create_app(engine=None, db_path: Path = DEFAULT_DB, now=datetime.now, replay
         except Exception as e:  # a dropped network must not show the sender an error page
             log.warning("card not read (%s)", type(e).__name__)
             reading = None
+        if reading is None and mode() == "replay":  # no wait for the live reader: a person identifies the pilgrim
+            try:
+                store.send_to_supervisor(case_id, now(), "card not read in replay")
+            except CaseClosed:
+                return problem(409, copy.ALREADY_CLOSED)
+            except NoSuchCase:
+                return problem(404, copy.NOT_FOUND)
+            return {"identified": False, "message": copy.CARD_TO_SUPERVISOR}
         if reading is None:
             return problem(422, copy.CARD_REFUSED)
         record = engine_now.elm.lookup(reading.full_name, reading.visa_number)

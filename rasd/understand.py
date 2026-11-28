@@ -15,6 +15,7 @@ a report: it goes to the supervisor, flagged, so that no message is ever lost.
 """
 
 import os
+import re
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal
@@ -29,10 +30,10 @@ from rasd.numbers import (
     TEEN_ENDINGS,
     as_written,
     contains_name,
-    contains_number,
     contains_words,
     contains_words_in_order,
     hundred_spellings,
+    number_after_place_word,
     spoken_number,
     teen_spellings,
 )
@@ -262,16 +263,22 @@ class Understanding:
         return self.type != "not_a_report"
 
 
-def _number_is_confirmed(message: str, quote: str, number: str) -> bool:
-    """Our own second reading of the room number. It is confirmed when either:
+def _number_is_confirmed(message: str, quote: str, number: str, kind: str) -> bool:
+    """Our own second reading of the room, floor or elevator number (owner's rule of 28 November 2026).
 
-    - the message has that very number written in digits, or
-    - the words the model quoted are really in the message, and our parser reads
-      the same number from those words.
+    - Never, if the words the model quoted read as another number than the one it returned.
+    - Yes, if the message writes that number in digits right after a word for that place
+      ("غرفة 412", "الدور 7"). Digits elsewhere ("من 5 ساعات") confirm nothing.
+    - Yes, if the quoted words are spoken words (no digits), are really in the message,
+      and our parser reads the same number from them.
     """
-    if contains_number(message, number):
+    said = spoken_number(quote)
+    if said is not None and said != number:
+        return False
+    if number_after_place_word(message, number, kind):
         return True
-    return contains_words(message, quote) and spoken_number(quote) == number
+    spoken = not re.search(r"[0-9]", to_western_digits(quote))
+    return spoken and said == number and contains_words(message, quote)
 
 
 # Reasons that come from what the report still lacks. They are worked out again
@@ -359,7 +366,7 @@ def build_report(
     urgency = priority_for(type, risks, stage or routing.CURRENT_STAGE, partial)
 
     reasons = requirement_reasons(type, hotel, kind, number, name)
-    if number is not None and not _number_is_confirmed(message, reading.number_words, number):
+    if number is not None and not _number_is_confirmed(message, reading.number_words, number, kind):
         reasons.append("number_not_confirmed")
     # A hotel the model gives that is not in the message is not kept, and a person looks at the report.
     if reading.hotel.strip() and not contains_name(message, reading.hotel):

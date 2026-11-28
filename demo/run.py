@@ -11,6 +11,9 @@ a warning the first time it opens the address: choose "Advanced", then
 import argparse
 import socket
 from pathlib import Path
+from urllib.parse import quote
+
+from demo import scene
 
 CERT_DIR = Path(__file__).resolve().parent / "cert"
 
@@ -47,7 +50,8 @@ def address_lines(addresses: list[str], port: int, https: bool) -> list[str]:
     for ip in addresses:
         lines += [
             f"On the phones (same hotspot), address {ip}:",
-            f"  report page:   {scheme}://{ip}:{port}/report",
+            # The hotel of the scene, %-encoded: a Windows terminal shows Arabic badly.
+            f"  report page:   {scheme}://{ip}:{port}/report?hotel={quote(scene.REPORTING_HOTEL)}",
             f"  operator page: {scheme}://{ip}:{port}/operator   (the replay switch)",
             f"  scenario card: {scheme}://{ip}:{port}/scenario-card",
             "",

@@ -157,14 +157,3 @@ def test_making_the_scene_files_again_never_overwrites_a_recorded_voice_note(tmp
     make_scene_assets.main()
     assert (tmp_path / make_scene_assets.COUNTER_FILE).read_bytes() == b"the team's own recording"
     assert (tmp_path / make_scene_assets.PILGRIM_FILE).exists()  # the missing one got its placeholder
-
-
-def test_in_replay_a_card_photo_from_a_phone_goes_to_the_live_reader():
-    from app.engine import ReplayEngine
-
-    class Live:
-        def read_card(self, image, media_type):
-            return "read by the live reader"
-
-    assert ReplayEngine(otherwise=lambda: Live()).read_card(b"a phone photo", "image/jpeg") == "read by the live reader"
-    assert ReplayEngine().read_card(b"a phone photo", "image/jpeg") is None

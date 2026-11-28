@@ -496,3 +496,41 @@ pilgrim group leader, not the hotel's own reception.
 Not yet done: the main reports have no transport, catering or departure
 message, so `tests/test_data.py::test_every_report_type_is_covered` fails
 until the owner writes them.
+
+## Owner's decisions of 28 November 2026 (after the outside review)
+
+111. **The room-number rule is narrowed** (owner's decision). This narrows the
+     rule the owner confirmed on 25 November 2026 ("a room number whose exact
+     digits are written in the message is confirmed", in `CLAUDE.md`).
+     a. Digits written in the message confirm a room, floor or elevator number
+        only when they come right after a word for that place: غرفة, روم,
+        جناح, کمرہ, room for a room; دور, طابق, floor for a floor; مصعد,
+        اصنصير, اسانسير, لفت, elevator, lift for an elevator. A short word
+        glued to the front is allowed ("بالغرفة"), so is "رقم" or "نمبر" in
+        between ("غرفة رقم 412", "رقم الغرفة 412"), so are digits glued to the
+        place word ("بغرفة412").
+     b. If the model's quoted number words parse to another number than the
+        one it returned, the report always goes to the supervisor.
+     Choices made in building it, for the owner to confirm: the place word
+     must be for the same kind of place ("غرفة 412 في الدور 3" does not
+     confirm room 3); the word must come before the number, not after; and a
+     quote written in digits ("5") no longer confirms by itself, because our
+     parser reads "5" as 5 and that would have let any digits through.
+     "المكيف خربان من 5 ساعات في الدور الثالث" read as floor 5 now goes to the
+     supervisor. Tests: `tests/test_decisions_28_november.py`.
+112. **The printed reporting link carries the scene's hotel** (owner's
+     decision). `python -m demo.run` prints `/report?hotel=...` with
+     `scene.REPORTING_HOTEL` (برج السكينة), taken from `demo/scene.py`. The
+     name is %-encoded in the printed link, because a Windows terminal shows
+     Arabic badly; the phone's browser reads it as the Arabic name.
+113. **In replay mode a card photo that is not the saved mock card goes to the
+     supervisor at once** (owner's decision), like an unknown message. The
+     live reader is not asked. The lost-pilgrim case is marked as waiting for
+     the supervisor, the event is logged, and the sender is told so. The
+     replay engine no longer has any way to call the live engine.
+114. **The PIN goes in before the demo** (owner's decision): `DEMO.md` now
+     lists, before the judges come in, entering the PIN on the operator page
+     in the big-screen browser and on every phone that will photograph the
+     card. Step 3 of the scene also says that in replay mode the operator's
+     button 3 is used, since a phone photo is not read there.
+

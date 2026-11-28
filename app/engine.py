@@ -54,12 +54,12 @@ class ReplayEngine:
     `python -m demo.record_scene` was run; the rest of each report (priority,
     owner, deadline) is worked out again from today's tables.
 
-    A message that is not part of the saved scene goes to the supervisor at
-    once: replay is chosen when the network is bad, so it never waits for it.
-    otherwise() gives the live engine, used only for a card photo taken by a phone.
+    A message or a card photo that is not part of the saved scene goes to the
+    supervisor at once: replay is chosen when the network is bad, so it never
+    waits for it (owner's decisions of 28 November 2026).
     """
 
-    def __init__(self, scene_folder: Path = SCENE_DIR, otherwise=None):
+    def __init__(self, scene_folder: Path = SCENE_DIR):
         saved = json.loads((scene_folder / SAVED_READINGS_FILE).read_text(encoding="utf-8"))
         self.readings = {text: Reading(**fields) for text, fields in saved["readings"].items()}
         card = saved["card"]
@@ -67,7 +67,6 @@ class ReplayEngine:
         self.card = CardReading(is_marked_as_specimen=True, full_name=card["full_name"], visa_number=card["visa_number"])
         self.transcripts = SavedTranscripts.from_folder(scene_folder)
         self.elm = SimulatedElm()
-        self.otherwise = otherwise
 
     def read(self, text: str, photo_attached: bool = False) -> Understanding:
         if text in self.readings:
@@ -80,9 +79,4 @@ class ReplayEngine:
     def read_card(self, image: bytes, media_type: str) -> CardReading | None:
         if hashlib.sha256(image).hexdigest() == self.card_key:
             return self.card
-        if self.otherwise is not None:  # a photo taken by a phone is not the saved file: the live reader tries
-            try:
-                return self.otherwise().read_card(image, media_type)
-            except Exception:
-                pass
-        return None
+        return None  # a photo taken by a phone is not the saved file: the case goes to the supervisor

@@ -367,6 +367,14 @@ class Store:
                 self._absorb(case_id, confirmed, datetime.fromisoformat(row["received_at"]))  # counted from the report
             self._log(case_id, at, who, "confirmed")
 
+    def send_to_supervisor(self, case_id: int, at: datetime, why: str) -> None:
+        """Puts an open case back in the supervisor's list, and logs why."""
+        with self.lock, self.db:
+            if self._incident(case_id).closed_at is not None:
+                raise CaseClosed
+            self.db.execute("update cases set waiting = 1 where id = ?", (case_id,))
+            self._log(case_id, at, copy.STEP_BY_RASD, why)
+
     def is_open_lost_pilgrim(self, case_id: int) -> bool:
         with self.lock:
             row = self.db.execute("select incident from cases where id = ?", (case_id,)).fetchone()
