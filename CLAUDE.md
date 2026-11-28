@@ -92,15 +92,18 @@ Confirmed by the owner on 25 November 2026 (before the run):
   slow down.
 - The prompt lists the dialect words for 11 to 19, and a room number whose
   exact digits are written in the message is confirmed. **Replaced on 28
-  November 2026 by one rule (QUESTIONS.md, decision 117, which supersedes 111
-  and 115):** a number is confirmed only if it is the only number in the
-  message (digits or spoken words alike), no count or time word follows it,
-  and a place word before it, if any, is for the same kind of place. Quoted
-  words that read as another number always send the report to the
-  supervisor. More needless referrals are accepted; a wrong number never
-  passes silently. "مية" alone is water, except right after a place word,
-  where it is a hundred for a person to confirm; an ordinal next to "مرة"
-  ("مرة ثانية") means "again" and is not a number (decisions 122 and 123).
+  November 2026 by an ALLOW list (QUESTIONS.md, decision 126, after 111, 115
+  and 117):** a number is confirmed only when it is the only number in the
+  message (digits or spoken words), the quote check passes, no count or time
+  word follows it, and either (a) it comes right after a singular place word
+  of the same kind ("غرفة 412", "کمرہ نمبر 412"), (b) right before one in
+  Urdu order ("3 منزل"), or (c) the whole message is shorthand of at most four
+  words ("مكيف 518"). Everything else goes to the supervisor. A plural place
+  word after a number ("3 غرف") makes it a count. "مية" alone is water, except
+  right after a place word (a hundred, for a person to confirm); only "مرة
+  ثانية", "مره ثانيه", "ثاني مرة" and "مرة ثالثة" mean "again" (decisions 122
+  and 127). Privacy masks every run of seven digits or more; the only
+  exception is a room list right after "غرف" (decision 128).
 - Priority comes from the team's tables, not from the model. **This is a team
   decision based on the pilgrim's journey. It is not tuning to the test.**
 
@@ -226,14 +229,14 @@ Decided by the owner on 26 November 2026, after the morning report (built and te
   say numbers in dialect words; the engine must convert them to digits. Planned
   safeguard: the model also quotes the exact words it read the number from, and
   our own code re-reads that quote with a small dialect number parser; if the
-  two disagree, the report is flagged. The number is confirmed only when the
-  message itself passes decision 117: it is the message's only number, in
+  two disagree, the report is flagged. The number is confirmed only by the
+  owner's allow list (decision 126): it is the message's only number, in
   digits or in spoken words, no count or time word follows it (Arabic and
-  Urdu, `_COUNT_WORDS`), and a place word before it is for the same kind of
-  place (غرفة, روم, دور, طابق, منزل, فلور, مصعد, room, floor). The spoken path
-  never confirms what the digit path would refuse
-  (`_number_is_confirmed` in `rasd/understand.py`, `place_number_confirmed`
-  in `rasd/numbers.py`).
+  Urdu, `_COUNT_WORDS`), it is next to no place word of another kind, and it
+  comes right after a singular place word of its kind, right before one, or
+  in a shorthand message of at most four words. The spoken path never
+  confirms what the digit path would refuse (`_number_is_confirmed` in
+  `rasd/understand.py`, `place_number_confirmed` in `rasd/numbers.py`).
   Report room accuracy for the `room_in_words` reports separately.
 - **How step 2 calls Claude:** SDK `anthropic` 2.x,
   `client.messages.parse(output_format=Reading)` with `effort` set to `medium`

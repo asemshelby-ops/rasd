@@ -246,3 +246,43 @@ def test_after_a_reload_the_phone_can_still_answer_the_question_and_send_the_car
     with phone.expect_response("**/card") as carded:
         phone.set_input_files("#card-photo", files=[{"name": "card.png", "mimeType": "image/png", "buffer": b"a card photo"}])
     assert carded.value.status == 200 and carded.value.json()["identified"] is True
+
+
+def an_open_question_on_the_phone(open_page, site):
+    """The phone with one report whose type is unclear: its question waits with buttons (no paid call)."""
+    from rasd.schema import TYPES
+    from rasd.understand import Reading, build_report
+
+    unclear = Reading(
+        type="unclear", hotel="", location_kind="room", number_words="412", location_number="412", pilgrim_name="",
+        risks=[], partial_words="", confidence="high",
+    )  # fmt: skip
+    site.engine.read = lambda text, photo_attached=False: build_report(text, unclear, photo_attached=photo_attached)
+    phone = open_page(REPORT_PAGE, *PHONE, phone=True)
+    phone.fill("#text", "فيه شي في غرفة 412")  # invented
+    with phone.expect_response("**/api/reports") as sent:
+        phone.get_by_role("button", name=copy.SEND).click()
+    option = phone.locator("#chat .options button", has_text=TYPES["water"])
+    expect(option).to_be_visible(timeout=8000)
+    return phone, option, sent.value.json()
+
+
+def test_clearing_the_demo_drops_what_the_phone_saved(open_page, site):
+    """The owner's decision 129: a new demo session id makes the phone page forget its saved reports."""
+    phone, option, _ = an_open_question_on_the_phone(open_page, site)
+    assert phone.request.post(site.url + "/api/operator/reset", form={"confirm": "yes"}).ok
+    phone.reload()
+    expect(phone.locator("#composer")).to_be_visible()
+    expect(phone.locator("#chat .options")).to_have_count(0)
+
+
+def test_a_question_whose_case_was_closed_is_not_shown_again_after_a_reload(open_page, site):
+    phone, option, report = an_open_question_on_the_phone(open_page, site)
+    phone.request.post(site.url + "/operator/board-name", form={"name": SIGNED_BY})
+    assert phone.request.post(f"{site.url}/api/cases/{report['case_id']}/close").ok
+    with phone.expect_response("**/answer") as answered:
+        option.click()
+    assert answered.value.status == 409
+    phone.reload()
+    expect(phone.locator("#composer")).to_be_visible()
+    expect(phone.locator("#chat .options")).to_have_count(0)

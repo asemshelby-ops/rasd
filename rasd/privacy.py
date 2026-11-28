@@ -35,12 +35,14 @@ _PASSPORT_NUMBER = rf"(?:[A-Za-z]{{0,3}}[ \-]?{_SPLIT_DIGITS}|(?=[A-Za-z0-9]*[0-
 _LABELLED_PASSPORT = re.compile(rf"({_PASSPORT_LABEL}{_BETWEEN})({_PASSPORT_NUMBER})", re.IGNORECASE)
 _LABELLED_VISA = re.compile(rf"({_VISA_LABEL}{_BETWEEN})({_SPLIT_DIGITS})", re.IGNORECASE)
 # One or two letters and then 6 to 9 digits looks like a passport number even without a label.
-_PASSPORT_SHAPE = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]{1,2}[0-9]{6,9}(?![A-Za-z0-9])")
-# One rule for phone and ID numbers (owner's review, 28 November 2026): a run of digits, which may be
-# split by spaces, dashes, dots or brackets and start with "+" or "(", holding EIGHT DIGITS OR MORE is a
-# phone or an ID number, unless it is a list of rooms (see _is_room_list). A room never has 8 digits.
-_DIGIT_RUN = re.compile(r"(?<![0-9])[+(]*[0-9](?:[ \-.()]{0,3}[0-9])*\)?")
-_PRIVATE_DIGITS = 8
+_PASSPORT_SHAPE = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]{1,2}[ \-]?[0-9]{6,9}(?![A-Za-z0-9])")  # "A1234567", "A 1234567"
+# One rule for phone and ID numbers, when in doubt mask (owner's decision 128): a run of digits, whatever
+# splits it (space, no-break space, dash, en dash, slash, dot, brackets) and whether it starts with "+" or
+# "(", holding SEVEN DIGITS OR MORE is hidden. The only exception is a list of rooms right after "غرف"
+# (see _is_room_list). A masked list of rooms sends the report to the supervisor; that is accepted.
+_DIGIT_RUN = re.compile(r"(?<![0-9])[+(]*[0-9](?:[ \u00a0\-\u2013/.()]{0,3}[0-9])*\)?")
+_PRIVATE_DIGITS = 7
+_ROOMS_WORD = re.compile(r"(?:و|ف)?(?:ب|ل)?(?:ال)?غرف")  # "غرف", "الغرف", "والغرف", "بالغرف"
 
 
 # Country codes of the pilgrims' phones (owner's decision 121): a run whose FIRST GROUP is one of these is
@@ -48,9 +50,12 @@ _PRIVATE_DIGITS = 8
 _COUNTRY_CODES = {"966", "971", "92", "20", "62", "91", "880"}
 
 
-def _is_room_list(run: str) -> bool:
-    """"101 102 103": two or more groups of the same length, 3 or 4 digits each, none starting with 0.
-    "2123 456 789" (an iqama) and "055 123 4567" (a phone) have groups of different lengths."""
+def _is_room_list(run: str, word_before: str) -> bool:
+    """"غرف 101 102 103": right after "غرف", two or more groups of the same length, 3 or 4 digits each,
+    none starting with 0, the first not a country code. "2123 456 789" (an iqama) has groups of
+    different lengths; "412 413 414" with no "غرف" before it is masked."""
+    if not _ROOMS_WORD.fullmatch(word_before):
+        return False
     groups = re.findall(r"[0-9]+", run)
     lengths = {len(group) for group in groups}
     if groups and groups[0] in _COUNTRY_CODES:
@@ -97,7 +102,9 @@ def redact(message: str) -> tuple[str, PrivateNumbers]:
     text = _PASSPORT_SHAPE.sub(whole("passport", PASSPORT_MARK), text)
     def phone_or_id(match):
         run = match.group(0)
-        if len(re.sub(r"[^0-9]", "", run)) < _PRIVATE_DIGITS or _is_room_list(run):
+        words_before = match.string[: match.start()].split()
+        word_before = words_before[-1] if words_before else ""
+        if len(re.sub(r"[^0-9]", "", run)) < _PRIVATE_DIGITS or _is_room_list(run, word_before):
             return run
         found["other"].append(run)
         return OTHER_MARK

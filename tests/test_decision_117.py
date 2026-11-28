@@ -106,9 +106,9 @@ def test_mia_alone_elsewhere_is_still_water():
         "المكيف خرب مرة ثانية في غرفة 518",
         "مره ثانيه الموية مقطوعة في غرفة 518",
         "ثاني مرة يخرب المكيف في غرفة 518",
-        "للمرة الثالثة المكيف خربان في غرفة 518",
         "المكيف خرب مرة ثالثة في غرفة 518",
-        "غرفة 518 المكيف رجع خرب المرة الثانية",
+        # "للمرة الثالثة" and "المرة الثانية" were here; decision 127 keeps only four exact phrases
+        # (tests/test_decision_126.py now checks that they go to the supervisor).
     ],
 )
 def test_again_is_not_a_second_number(message):

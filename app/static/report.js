@@ -22,6 +22,16 @@
   var KEEP = 20; // the latest reports kept on this phone
   var saved = {}; // report number -> {token, caseId, type, message, question, identified}
   try { saved = JSON.parse(window.localStorage.getItem(STORE_KEY)) || {}; } catch (e) { saved = {}; }
+  // "Clear the demo cases" starts a new demo session: what this phone saved before belongs to the old one
+  // (owner's decision 129).
+  var SESSION_KEY = "rasd-session";
+  try {
+    if (window.localStorage.getItem(SESSION_KEY) !== T.session) {
+      saved = {};
+      window.localStorage.setItem(STORE_KEY, "{}");
+      window.localStorage.setItem(SESSION_KEY, T.session);
+    }
+  } catch (e) { /* storage refused: memory only */ }
   function keep() {
     var ids = Object.keys(saved).map(Number).sort(function (a, b) { return b - a; });
     ids.slice(KEEP).forEach(function (id) { delete saved[id]; });
@@ -54,7 +64,7 @@
     var asked = stop ? { method: "POST", body: body, signal: stop.signal } : { method: "POST", body: body };
     return fetch(url, asked).then(function (r) {
       if (timer) { clearTimeout(timer); }
-      return r.json().then(function (data) { return { ok: r.ok, data: data }; });
+      return r.json().then(function (data) { return { ok: r.ok, status: r.status, data: data }; });
     }, function (problem) {
       if (timer) { clearTimeout(timer); }
       throw problem;
@@ -184,7 +194,10 @@
       body.append("token", tokenOfReport(data.report_id));
       bubble(value, true);
       box.remove();
-      send("/api/reports/" + data.report_id + "/answer", body);
+      send("/api/reports/" + data.report_id + "/answer", body, function (result) {
+        // 409: the case is closed or the question was answered; it must not come back after a reload.
+        if (result.status === 409 && saved[data.report_id]) { saved[data.report_id].question = null; keep(); }
+      });
     }
     if (data.question.options.length) {
       data.question.options.forEach(function (option) {

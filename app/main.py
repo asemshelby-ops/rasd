@@ -571,7 +571,8 @@ def create_app(engine=None, db_path: Path = DEFAULT_DB, now=datetime.now, replay
 
     @app.get("/report", response_class=HTMLResponse)
     def report_page(request: Request, hotel: str = ""):
-        return page(request, "report.html", hotel=listed_hotel(hotel) or "", hotels=HOTELS)
+        session = store.setting("demo_session", "")
+        return page(request, "report.html", hotel=listed_hotel(hotel) or "", hotels=HOTELS, demo_session=session)
 
     @app.post("/report", response_class=HTMLResponse)
     def report_plain_form(

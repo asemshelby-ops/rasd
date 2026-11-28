@@ -677,3 +677,62 @@ The owner numbered these 119 to 122. Those numbers were already used above
      second bug, now fixed: the card photo went to the phone's latest case of
      any type; it now goes to its latest lost-pilgrim case only.
 
+## The third outside review of 28 November 2026 (owner's decisions 126 to 130)
+
+126. **The room-number rule becomes an ALLOW list** (owner's decision). A
+     third outside review still found confident wrong rooms, and the owner
+     stopped patching by example. A number (digits or spoken, Arabic or
+     Urdu) is confirmed only in one of these cases; every other case goes to
+     the supervisor:
+     a. it comes right after a singular place word of the same kind
+        ("غرفة 412", "الدور 3", "المصعد 2"), with a short glued prefix
+        allowed; "کمرہ نمبر 412" also counts here;
+     b. it comes right before a place word of the same kind, in Urdu order
+        ("3 منزل", "2 لفٹ");
+     c. the whole message is shorthand: at most four words, one problem word
+        plus the number ("مكيف 518").
+     In all three it must still be the only number in the message, and the
+     quote check stays. A plural place word after a number (غرف، أدوار،
+     مصاعد) makes it a count, never a location; the plurals are in
+     `_COUNT_WORDS`. What the allow list made unnecessary: the old rule that
+     a number with no place word was confirmed when it was the only number
+     (decision 115 b) is gone, and so is the separate check on a place word
+     of another kind before the number, which the same-kind rule now covers.
+     The tests of the old rules were kept; three now expect the supervisor
+     and say why: "الماء مقطوع 518 و الحاج تعبان" (five words, no place
+     word), "للمرة الثالثة ..." and "... المرة الثانية" (decision 127).
+     Readings made in building it, for the owner to confirm: case c counts
+     the words after punctuation is removed, and does not check that one of
+     them is a problem word (the model gives the type), so "ما في موية 518"
+     counts; a count or time word after the number, or a place word of
+     another kind next to it, still refuses all three cases.
+127. **"مرة" means "again" only in four exact phrases** (owner's decision):
+     مرة ثانية، مره ثانيه، ثاني مرة، مرة ثالثة (a glued "و" is allowed).
+     Any ordinal right after a place word stays a number ("الدور الرابع مرة
+     حار"). "مرة" alone means "very" in Hijazi and Gulf Arabic, so the
+     singular "مرة" was taken out of `_COUNT_WORDS`; "مرات" stays a count.
+128. **Privacy: when in doubt, mask** (owner's decision). Every run of seven
+     or more digits is hidden, whatever the separators (space, no-break
+     space, dash, en dash, slash, dot, brackets), and so is a passport shape
+     of one or two letters and 6 to 9 digits, with or without a space or a
+     dash. The only exception is a room list right after غرف or الغرف (a
+     glued و or ب allowed), made of same-length groups of 3 or 4 digits with
+     no leading zero. A masked room list sends the report to the supervisor.
+     Reading for the owner to confirm: decision 124 (a known country code is
+     always a phone) is kept inside that exception, so "غرف 966 967 968" is
+     masked, following "when in doubt, mask".
+129. **The phone forgets the old demo** (owner's decision). "امسح حالات
+     العرض" starts a new demo session id (the `demo_session` setting, also
+     made at the first start). The reporting page carries it, and the phone
+     page drops all saved tokens and questions when it changes. A saved
+     question is also dropped when its answer is refused with 409 (the case
+     is closed, or the question was already answered).
+130. **confirm() and answer_question() clear the card's wait** (owner's
+     decision), so identify() never sends a confirmed or answered case back
+     to the supervisor. A side effect for the owner to know: after the
+     sender's answer, a case whose card was refused no longer waits, even if
+     the pilgrim is not identified yet; this was already so before 130, which
+     only stops identify() from setting it back.
+     Not changed, by owner decision: a phone that reported the same lost
+     pilgrim (merged into the case) may send the card.
+

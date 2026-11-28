@@ -125,13 +125,15 @@ _NUMBER_LABELS = {"رقم", "رقمها", "رقمه", "نمبر", "no", "number"
 # Words that, right after a number, show it counts time or people, not a place: "من 5 ساعات", "4 حجاج".
 _COUNT_WORDS = set(
     "ساعه ساعات ساعتين دقيقه دقيقتين دقايق دقائق ثانيه ثواني يوم يومين ايام ليله ليالي اسبوع اسابيع "
-    "شهر شهور سنه سنين مره مرات حاج حاجه حجاج حجاجنا حاجات شخص شخصين اشخاص نفر انفار ناس".split()
+    "شهر شهور سنه سنين مرات حاج حاجه حجاج حجاجنا حاجات شخص شخصين اشخاص نفر انفار ناس".split()
 ) | {  # Hajj counting words (owner's decision 116), and Urdu ones: bag, card, chair, meal, time
     normalise(word) for word in (
         "شنطة شنط حقيبة حقائب كرتون كراتين وجبة وجبات باص باصات حافلة حافلات بطاقة بطايق بطاقات "
-        "كرسي كراسي سوار أساور مرة مرات ساعة "
+        "كرسي كراسي سوار أساور مرات ساعة "
         "بیگ بیگز تھیلا تھیلے کارڈ کارڈز کرسی کرسیاں دفعہ "
-        "گھنٹے گھنٹہ منٹ دن بجے حاجی لوگ بندے کھانا کھانے"  # owner's decision 117
+        "گھنٹے گھنٹہ منٹ دن بجے حاجی لوگ بندے کھانا کھانے "  # owner's decision 117
+        # A plural place word after a number makes it a count, never a location (decision 126): "3 غرف".
+        "غرف أدوار طوابق مصاعد اصنصيرات اسانسيرات کمرے rooms floors elevators lifts"
     ).split()
 }
 
@@ -153,8 +155,9 @@ _GLUED_TO_NUMBER = ("بال", "لل", "كال", "فال", "ب", "ل", "ك", "ف"
 # "مية" alone is water in the dialect ("ما في مية"); it is a hundred inside a longer number, or right after
 # a place word ("غرفة مية"), where it is read as 100 and must be confirmed by a person (owner's decision 119).
 _WATER = {"ميه", "مية"}
-# "مرة ثانية", "ثاني مرة", "للمرة الثالثة" mean "again": an ordinal next to "مرة" is not a number (decision 120).
-_TIME_WORD = {"مره"}
+# Only these exact phrases mean "again" (owner's decision 127): "مرة ثانية", "مره ثانيه", "ثاني مرة",
+# "مرة ثالثة", as normalise() writes them. "مرة" alone means "very" in Hijazi and Gulf Arabic.
+_AGAIN = {("مره", "ثانيه"), ("ثاني", "مره"), ("مره", "ثالثه")}
 
 
 def _number_word(word: str) -> str | None:
@@ -200,8 +203,9 @@ def _numbers_in(message: str) -> list[tuple[str, str, str, bool]]:
         after = words[i + taken] if i + taken < len(words) else ""
         alone = said[0] if taken == 1 else None
         after_place = any(before(i) and _is_place_word(before(i), place) for place in PLACE_WORDS)
-        again = alone and _look_up(alone)[0] == "ordinal" and (
-            _is_word_of(words[i - 1] if i > 0 else "", _TIME_WORD) or _is_word_of(after, _TIME_WORD)
+        word_before_run = words[i - 1] if i > 0 else ""
+        again = taken == 1 and not after_place and (
+            (word_before_run.removeprefix("و"), words[i]) in _AGAIN or (words[i].removeprefix("و"), after) in _AGAIN
         )
         if alone in _WATER and after_place:
             found.append(("100", before(i), after, True))  # "غرفة مية": a hundred, for a person to confirm
@@ -211,24 +215,33 @@ def _numbers_in(message: str) -> list[tuple[str, str, str, bool]]:
     return found
 
 
+# A message of at most this many words is shorthand: the problem and the number ("مكيف 518").
+_SHORTHAND_WORDS = 4
+
+
 def place_number_confirmed(message: str, number: str, kind: str) -> bool:
-    """The owner's rule (decision 117): a room, floor or elevator number is confirmed only if
-    1. it is the only number in the message, digits or spoken words alike,
-    2. no count or time word follows it ("5 ساعات", "ثلاث شنط", "5 گھنٹے"),
-    3. a place word right before it, if there is one, is for the same kind of place.
+    """The owner's ALLOW list (decision 126). A room, floor or elevator number is confirmed only when it
+    is the only number in the message (digits or spoken words), no count or time word follows it, it is
+    next to no place word of another kind, and one of these holds:
+      a. it comes right after a singular place word of the same kind: "غرفة 412", "کمرہ نمبر 412";
+      b. it comes right before one, in Urdu order: "3 منزل", "2 لفٹ";
+      c. the whole message is shorthand, at most four words: "مكيف 518".
+    Every other case goes to the supervisor.
     """
     if not number or kind not in PLACE_WORDS:
         return False
     found = _numbers_in(message)
     if {digits for digits, _, _, _ in found} != {number}:
         return False
+    allowed = len(normalise(message).split()) <= _SHORTHAND_WORDS  # c
     for _, word_before, word_after, must_confirm in found:
         if must_confirm or (word_after and _is_word_of(word_after, _COUNT_WORDS)):
             return False
-        named = next((place for place in PLACE_WORDS if word_before and _is_place_word(word_before, place)), None)
-        if named not in (None, kind):
-            return False
-    return True
+        for word in (word_before, word_after):
+            if word and any(_is_place_word(word, other) for other in PLACE_WORDS if other != kind):
+                return False
+        allowed = allowed or _is_place_word(word_before, kind) or _is_place_word(word_after, kind)  # a, b
+    return allowed
 
 
 def contains_number(message: str, number: str) -> bool:

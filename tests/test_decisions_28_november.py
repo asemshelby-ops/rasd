@@ -83,7 +83,8 @@ def test_digits_not_right_after_a_word_for_that_place_go_to_the_supervisor(messa
         ("مكيف 518", "room", "518", "518"),
         ("مكيف 518 ما يبرد", "room", "518", ""),
         ("المكيف ٥١٨ خربان", "room", "518", "٥١٨"),
-        ("الماء مقطوع 518 و الحاج تعبان", "room", "518", "518"),
+        # "الماء مقطوع 518 و الحاج تعبان" was here: five words and no place word, so decision 126 sends it
+        # to the supervisor.
     ],
 )
 def test_the_only_number_of_the_message_is_confirmed(message, kind, number, words):

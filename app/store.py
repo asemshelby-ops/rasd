@@ -128,6 +128,8 @@ class Store:
         if "waiting_before_card" not in [row["name"] for row in self.db.execute("pragma table_info(cases)")]:
             self.db.execute("alter table cases add column waiting_before_card integer")  # a file made before this
         self.lock = threading.Lock()  # the pages are served from several threads
+        if not self.setting("demo_session", ""):
+            self.set_setting("demo_session", secrets.token_hex(8))
 
     # --- settings and clearing ------------------------------------------------------------
 
@@ -141,10 +143,16 @@ class Store:
             self.db.execute("insert or replace into settings (name, value) values (?, ?)", (name, value))
 
     def clear(self) -> None:
-        """Empties the board between two demos. Settings (the live or replay mode) stay."""
+        """Empties the board between two demos. Settings (the live or replay mode) stay.
+
+        A new demo session starts: a phone page that sees another session drops what it saved (decision 129).
+        """
         with self.lock, self.db:
             for table in ("reports", "cases", "events", "private_numbers", "notifications", "steps"):
                 self.db.execute(f"delete from {table}")
+            self.db.execute(
+                "insert or replace into settings (name, value) values ('demo_session', ?)", (secrets.token_hex(8),)
+            )
 
     def open_lost_pilgrim_case(self) -> int | None:
         """The latest lost-pilgrim case that is still open, for the operator's card step."""
@@ -349,8 +357,8 @@ class Store:
                         pilgrim_name=completed.pilgrim_name or incident.pilgrim_name,
                         stays_alone=not can_merge(completed),
                     )
-                    self.db.execute(
-                        "update cases set incident = ?, waiting = ? where id = ?",
+                    self.db.execute(  # the answer decides the wait; a card read later must not undo it (decision 130)
+                        "update cases set incident = ?, waiting = ?, waiting_before_card = null where id = ?",
                         (_incident_to_json(incident), int(completed.needs_confirmation), case_id),
                     )
                 # Any answer that fills in the hotel, the room, the floor or the type may make the
@@ -383,7 +391,8 @@ class Store:
         with self.lock, self.db:
             if self._incident(case_id).closed_at is not None:
                 raise CaseClosed
-            self.db.execute("update cases set waiting = 0 where id = ?", (case_id,))
+            # Confirmed: nothing waits any more, and a card read later must not send it back (decision 130).
+            self.db.execute("update cases set waiting = 0, waiting_before_card = null where id = ?", (case_id,))
             self._step(case_id, "assigned", at, who)
             rows = self.db.execute("select received_at, report from reports where case_id = ? order by id", (case_id,)).fetchall()
             for row in rows:
