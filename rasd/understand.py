@@ -33,7 +33,7 @@ from rasd.numbers import (
     contains_words,
     contains_words_in_order,
     hundred_spellings,
-    number_after_place_word,
+    digits_verdict,
     spoken_number,
     teen_spellings,
 )
@@ -264,19 +264,22 @@ class Understanding:
 
 
 def _number_is_confirmed(message: str, quote: str, number: str, kind: str) -> bool:
-    """Our own second reading of the room, floor or elevator number (owner's rule of 28 November 2026).
+    """Our own second reading of the room, floor or elevator number (owner's decisions 111 and 115).
 
     - Never, if the words the model quoted read as another number than the one it returned.
+    - Never, if the message gives two different numbers for this place ("غرفة 220 لا استنى 202").
     - Yes, if the message writes that number in digits right after a word for that place
-      ("غرفة 412", "الدور 7"). Digits elsewhere ("من 5 ساعات") confirm nothing.
+      ("غرفة 412", "الدور 7"), or as its only number with no time or count word after it
+      ("مكيف 518"). "من 5 ساعات" confirms nothing (rasd/numbers.py, digits_verdict).
     - Yes, if the quoted words are spoken words (no digits), are really in the message,
       and our parser reads the same number from them.
     """
     said = spoken_number(quote)
     if said is not None and said != number:
         return False
-    if number_after_place_word(message, number, kind):
-        return True
+    verdict = digits_verdict(message, number, kind)
+    if verdict != "no":
+        return verdict == "confirmed"
     spoken = not re.search(r"[0-9]", to_western_digits(quote))
     return spoken and said == number and contains_words(message, quote)
 

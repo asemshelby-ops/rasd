@@ -122,32 +122,65 @@ PLACE_WORDS = {
 _NUMBER_LABELS = {"رقم", "رقمها", "رقمه", "نمبر", "no", "number", "num"}
 
 
-def _is_place_word(word: str, kind: str) -> bool:
+# Words that, right after a number, show it counts time or people, not a place: "من 5 ساعات", "4 حجاج".
+_COUNT_WORDS = set(
+    "ساعه ساعات ساعتين دقيقه دقيقتين دقايق دقائق ثانيه ثواني يوم يومين ايام ليله ليالي اسبوع اسابيع "
+    "شهر شهور سنه سنين مره مرات حاج حاجه حجاج حجاجنا حاجات شخص شخصين اشخاص نفر انفار ناس".split()
+)
+
+
+def _is_word_of(word: str, words: set) -> bool:
+    """True if the word, without a glued short word or "ال", is one of the words."""
     for form in unglued(word.lower()):
-        if form in PLACE_WORDS[kind] or (form.startswith("ال") and form[2:] in PLACE_WORDS[kind]):
+        if form in words or (form.startswith("ال") and form[2:] in words):
             return True
     return False
 
 
-def number_after_place_word(message: str, number: str, kind: str) -> bool:
-    """True if the message writes this number in digits right after a word for that kind of place.
+def _is_place_word(word: str, kind: str) -> bool:
+    return _is_word_of(word, PLACE_WORDS[kind])
 
-    "غرفة 412", "بالغرفة رقم ٤١٢", "رقم الغرفة 412", "بغرفة412" and "floor 3" count;
-    "من 5 ساعات في الدور الثالث" does not count for 5, and "غرفة 412 في الدور 3" not for room 3.
+
+def _numbers_written(message: str) -> list[tuple[str, str | None, bool]]:
+    """Each number written in digits: (its digits, the kind of place named right before it or None,
+    whether a time or count word comes right after it)."""
+    words = normalise(message).split()
+    found = []
+    for i, word in enumerate(words):
+        parts = re.fullmatch(r"(\D*?)([0-9]+)(\D*)", word)  # "412", or glued: "بغرفه412", "5ساعات"
+        if not parts:
+            continue
+        glued_before, digits, glued_after = parts.groups()
+        before = glued_before
+        if not before and i > 0:
+            before = words[i - 2] if words[i - 1].lower() in _NUMBER_LABELS and i > 1 else words[i - 1]  # skip "رقم"
+        kind = next((kind for kind in PLACE_WORDS if before and _is_place_word(before, kind)), None)
+        after = glued_after or (words[i + 1] if i + 1 < len(words) else "")
+        found.append((digits, kind, bool(after) and _is_word_of(after, _COUNT_WORDS)))
+    return found
+
+
+def digits_verdict(message: str, number: str, kind: str) -> str:
+    """What the digits written in the message say about this room, floor or elevator number.
+
+    "two numbers"  the message gives two different numbers that may be for this place
+                   ("غرفة 220 لا استنى 202"): a person must look.
+    "confirmed"    the number comes right after a word for this place ("غرفة 412"), or it is the
+                   only number of the message and no time or count word follows it ("مكيف 518").
+    "no"           the digits do not confirm it ("من 5 ساعات", "غرفة 412 في الدور 3" for room 3).
     """
     if not number or kind not in PLACE_WORDS:
-        return False
-    words = normalise(message).split()
-    for i, word in enumerate(words):
-        glued = re.fullmatch(r"(\D+?)([0-9]+)", word)  # "بغرفه412"
-        if glued and glued.group(2) == number and _is_place_word(glued.group(1), kind):
-            return True
-        if word != number or i == 0:
-            continue
-        before = i - 2 if words[i - 1].lower() in _NUMBER_LABELS and i > 1 else i - 1  # skip "رقم"
-        if _is_place_word(words[before], kind):
-            return True
-    return False
+        return "no"
+    found = _numbers_written(message)
+    for_this_place = {digits for digits, named, counts in found if named == kind or (named is None and not counts)}
+    if len(for_this_place) > 1:
+        return "two numbers"
+    if any(digits == number and named == kind for digits, named, _ in found):
+        return "confirmed"
+    alone = {digits for digits, _, _ in found} == {number}
+    if alone and all(not counts and named in (None, kind) for _, named, counts in found):
+        return "confirmed"
+    return "no"
 
 
 def contains_number(message: str, number: str) -> bool:

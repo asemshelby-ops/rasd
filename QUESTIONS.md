@@ -533,4 +533,31 @@ until the owner writes them.
      in the big-screen browser and on every phone that will photograph the
      card. Step 3 of the scene also says that in replay mode the operator's
      button 3 is used, since a phone photo is not read there.
+115. **Rule 111 is widened** (owner's decision, 28 November 2026). The gap
+     was revealed by benchmark report 3 («تكييف 412»): after decision 111 it
+     went to the supervisor for no reason, because no place word comes before
+     the number, and as a flagged report it no longer merged with its
+     duplicates (grouping fell from 52 to 49 of 52). The owner confirmed from
+     five Hajj seasons that staff often write the problem and then the digits
+     with no place word ("مكيف 305"). This is a team decision from that
+     experience; report 3's text was not used in the code or the tests.
+     Digits written in the message now confirm the number in either case:
+     a. they come right after a place word of the same kind (as in 111), or
+     b. they are the only number written in the message, and the word right
+        after them is not a time or count word (ساعة، ساعات، دقيقة، دقايق،
+        دقائق، يوم، أيام، حاج، حجاج، شخص، أشخاص، نفر and the like, with
+        glued prefixes allowed). The list is `_COUNT_WORDS` in `rasd/numbers.py`.
+     Kept: quoted words that parse to another number always send the report to
+     the supervisor. New: two different numbers for the same place kind (a
+     self-correction such as "غرفة 330 لا استنى 303") send it to the supervisor.
+     A number counts for a place kind when it comes after a word for that kind,
+     or after no place word and with no count word after it.
+     Choice made in building it, for the owner to confirm: under b, a number
+     right after a word for another kind of place does not confirm ("الدور 3"
+     does not confirm room 3), following the confirmed choice of 111 below.
+     Only numbers written in digits after privacy masking are counted, so a
+     passport or phone number does not stop b.
+     **The three build choices of decision 111 are confirmed by the owner**:
+     the place word must be for the same kind of place; it must come before
+     the number; and a quote written in digits does not confirm by itself.
 

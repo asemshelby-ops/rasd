@@ -92,9 +92,12 @@ Confirmed by the owner on 25 November 2026 (before the run):
   slow down.
 - The prompt lists the dialect words for 11 to 19, and a room number whose
   exact digits are written in the message is confirmed. **Narrowed on 28
-  November 2026 (QUESTIONS.md, decision 111):** the digits confirm it only
-  right after a word for that place ("غرفة 412", "الدور 7"), and quoted words
-  that read as another number always send the report to the supervisor.
+  November 2026 (QUESTIONS.md, decisions 111 and 115):** the digits confirm
+  it right after a word for that place ("غرفة 412", "الدور 7"), or when they
+  are the only number of the message with no time or count word after them
+  ("مكيف 518"). Quoted words that read as another number, or two different
+  numbers for the same place ("غرفة 220 لا استنى 202"), always send the
+  report to the supervisor.
 - Priority comes from the team's tables, not from the model. **This is a team
   decision based on the pilgrim's journey. It is not tuning to the test.**
 
@@ -217,11 +220,14 @@ Decided by the owner on 26 November 2026, after the morning report (built and te
   safeguard: the model also quotes the exact words it read the number from, and
   our own code re-reads that quote with a small dialect number parser; if the
   two disagree or the quote cannot be checked, the report is flagged. A number
-  written in digits right after a word for that place (غرفة, روم, دور, طابق,
-  مصعد, room, floor, with a glued short word and "رقم" allowed) is confirmed
-  without the quote; digits elsewhere in the message confirm nothing. If the
-  quote reads as another number, the report is flagged whatever else holds
-  (`_number_is_confirmed` in `rasd/understand.py`, decision 111).
+  written in digits is confirmed without the quote when it comes right after a
+  word for that place (غرفة, روم, دور, طابق, مصعد, room, floor, with a glued
+  short word and "رقم" allowed), or when it is the only number of the message
+  and no time or count word follows it (ساعات, دقايق, حجاج, ...). If the quote
+  reads as another number, or the message gives two different numbers for the
+  same place, the report is flagged whatever else holds
+  (`_number_is_confirmed` in `rasd/understand.py`, `digits_verdict` in
+  `rasd/numbers.py`, decisions 111 and 115).
   Report room accuracy for the `room_in_words` reports separately.
 - **How step 2 calls Claude:** SDK `anthropic` 2.x,
   `client.messages.parse(output_format=Reading)` with `effort` set to `medium`

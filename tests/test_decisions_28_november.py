@@ -1,4 +1,4 @@
-"""The owner's decisions of 28 November 2026 (QUESTIONS.md, decisions 111 to 114).
+"""The owner's decisions of 28 November 2026 (QUESTIONS.md, decisions 111 to 115).
 
 The room-number rule, as the owner narrowed it (decision 111):
 
@@ -65,13 +65,58 @@ def test_digits_right_after_a_place_word_stay_confirmed(message, kind, number, w
 @pytest.mark.parametrize(
     "message, kind, number, words",
     [
-        ("المكيف 412 خربان", "room", "412", "412"),  # no place word before the digits
         ("غرفة 412 في الدور 3", "room", "3", "3"),  # the 3 is a floor, not a room
         ("3 حجاج في غرفة 412 ما عندهم موية", "room", "3", "3"),
     ],
 )
 def test_digits_not_right_after_a_word_for_that_place_go_to_the_supervisor(message, kind, number, words):
     assert not confirmed(read_as(message, kind, number, words))
+
+
+# --- decision 115: the only number in the message confirms it, unless a time or count word follows -------------------
+
+
+@pytest.mark.parametrize(
+    "message, kind, number, words",
+    [
+        ("مكيف 518", "room", "518", "518"),
+        ("مكيف 518 ما يبرد", "room", "518", ""),
+        ("المكيف ٥١٨ خربان", "room", "518", "٥١٨"),
+        ("غرفة 412 في الدور 4", "room", "412", "412"),
+        ("الماء مقطوع 518 و الحاج تعبان", "room", "518", "518"),
+    ],
+)
+def test_the_only_number_of_the_message_is_confirmed(message, kind, number, words):
+    assert confirmed(read_as(message, kind, number, words))
+
+
+@pytest.mark.parametrize(
+    "message, kind, number, words",
+    [
+        ("من 5 ساعات في الدور الثالث", "floor", "5", "5"),
+        ("مكيف خربان من 5 ساعات", "room", "5", "5"),
+        ("المكيف واقف من 7 دقايق", "room", "7", "7"),
+        ("فيه 4 حجاج بدون موية", "room", "4", "4"),
+        ("فيه 4 حجاجنا بدون موية", "room", "4", "4"),
+        ("ما فيه موية من 3 أيام", "room", "3", "3"),
+        ("مكيف 518 خربان من 2 ساعة", "room", "518", "518"),  # two numbers: not the only one
+    ],
+)
+def test_a_number_that_counts_time_or_people_or_is_not_alone_is_not_confirmed(message, kind, number, words):
+    assert not confirmed(read_as(message, kind, number, words))
+
+
+@pytest.mark.parametrize(
+    "message, kind, number",
+    [
+        ("غرفة 220 لا استنى 202", "room", "220"),
+        ("غرفة 220 لا استنى 202", "room", "202"),
+        ("الدور 6 لا قصدي الدور 9", "floor", "9"),
+    ],
+)
+def test_two_different_numbers_for_the_same_place_send_the_report_to_the_supervisor(message, kind, number):
+    report = read_as(message, kind, number, number)
+    assert not confirmed(report) and report.needs_confirmation
 
 
 def test_quoted_words_for_another_number_send_the_report_to_the_supervisor_even_when_the_digits_are_written():
@@ -130,3 +175,8 @@ def test_in_replay_a_card_photo_that_is_not_the_saved_one_sends_the_case_to_the_
     case = next(case for case in site.get("/api/board").json()["cases"] if case["id"] == case_id)
     assert case["waiting"]
     assert any(waiting["id"] == case_id for waiting in site.app.state.store.waiting(datetime(2026, 12, 23, 10)))
+
+
+def test_the_only_number_does_not_confirm_a_place_of_another_kind():
+    # Build choice under decision 115: "الدور 3" names a floor, so it does not confirm room 3.
+    assert not confirmed(read_as("الإضاءة طافية في الدور 3", "room", "3", "3"))
