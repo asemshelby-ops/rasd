@@ -560,4 +560,13 @@ until the owner writes them.
      **The three build choices of decision 111 are confirmed by the owner**:
      the place word must be for the same kind of place; it must come before
      the number; and a quote written in digits does not confirm by itself.
+116. **A floor number never confirms a room number** (owner's decision, 28
+     November 2026): the build choice under 115 is confirmed. The owner also
+     added Hajj counting words to `_COUNT_WORDS` in `rasd/numbers.py`, singular
+     and plural, glued prefixes allowed: شنطة، شنط، حقيبة، حقائب، كرتون، كراتين،
+     وجبة، وجبات، باص، باصات، حافلة، حافلات، بطاقة، بطايق، بطاقات، كرسي، كراسي،
+     سوار، أساور، مرة، مرات، ساعة. Urdu words added, chosen as sure: بیگ، بیگز،
+     تھیلا، تھیلے، کارڈ، کارڈز، کرسی، کرسیاں، دفعہ. Left out as ambiguous: "بس"
+     (Urdu bus, Arabic "only") and "بار" (Urdu "time", also a word for a bar).
+     "ضاعت 3 شنط" no longer confirms room 3; "مكيف 518" is still confirmed.
 

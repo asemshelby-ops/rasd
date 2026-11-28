@@ -180,3 +180,19 @@ def test_in_replay_a_card_photo_that_is_not_the_saved_one_sends_the_case_to_the_
 def test_the_only_number_does_not_confirm_a_place_of_another_kind():
     # Build choice under decision 115: "الدور 3" names a floor, so it does not confirm room 3.
     assert not confirmed(read_as("الإضاءة طافية في الدور 3", "room", "3", "3"))
+
+
+# --- decision 116: Hajj counting words -------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "message",
+    ["ضاعت 3 شنط", "ضاعت 3 شنطة", "ناقص 3 وجبات", "تأخر 3 باصات", "ضاعت 3 بطاقات", "3 كراسي مكسورة",
+     "ضاعت 3 أساور", "رحنا 3 مرات", "3 كراتين ماء ناقصة", "بالـ 3 حقائب", "3 بیگ گم ہو گئے"],
+)  # fmt: skip
+def test_a_number_of_bags_meals_buses_or_cards_is_not_a_room(message):
+    assert not confirmed(read_as(message, "room", "3", "3"))
+
+
+def test_the_problem_then_the_digits_is_still_confirmed():
+    assert confirmed(read_as("مكيف 518", "room", "518", "518"))
