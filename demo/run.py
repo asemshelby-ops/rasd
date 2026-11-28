@@ -38,18 +38,20 @@ def local_addresses() -> list[str]:
 def address_lines(addresses: list[str], port: int, https: bool) -> list[str]:
     """What to print: the pages to open on the laptop and on the phones."""
     scheme = "https" if https else "http"
-    lines = [
-        "Rasd demo is starting.",
-        "",
-        "On this laptop (the big screen):",
-        f"  {scheme}://localhost:{port}/board",
-        "",
-    ]
+    lines = ["Rasd demo is starting.", ""]
     if not addresses:
-        lines += ["No network address was found. Connect the laptop to the phone hotspot and start again."]
+        lines += [
+            "On this laptop (the big screen):",
+            f"  {scheme}://localhost:{port}/board",
+            "",
+            "No network address was found. Connect the laptop to the phone hotspot and start again.",
+        ]
+    # Every page on the same address: the PIN cookie is kept per address, so the big screen
+    # must open the board on the address where the PIN is entered on the operator page.
     for ip in addresses:
         lines += [
-            f"On the phones (same hotspot), address {ip}:",
+            f"Address {ip} (same hotspot):",
+            f"  big screen:    {scheme}://{ip}:{port}/board   (enter the PIN on {scheme}://{ip}:{port}/operator first)",
             # The hotel of the scene, %-encoded: a Windows terminal shows Arabic badly.
             f"  report page:   {scheme}://{ip}:{port}/report?hotel={quote(scene.REPORTING_HOTEL)}",
             f"  operator page: {scheme}://{ip}:{port}/operator   (the replay switch)",

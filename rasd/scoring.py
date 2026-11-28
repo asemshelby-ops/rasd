@@ -18,7 +18,7 @@ from rasd.data import EXPECTED_STAGE, NO_NUMBER, Expected, SampleReport
 from rasd.incidents import MERGE_WINDOW_MINUTES, group_reports
 from rasd.numbers import normalise
 from rasd.privacy import redact
-from rasd.routing import match_hotel
+from rasd.routing import HOTELS, match_hotel
 from rasd.schema import FLAG_REASONS, LOCATION_KINDS, OWNERS, RISKS, STAGES, TYPES, URGENCIES, location_label
 from rasd.understand import Understanding
 
@@ -424,7 +424,10 @@ def _wrong_report_lines(t: Tally, show_text: bool) -> list[str]:
             if field == "name" and not show_text:
                 lines.append(f"  - {name}: لا يطابق المتوقع")  # a name from a holdout report is never printed
                 continue
-            line = f"  - {name}: المتوقع «{_shown(field, getattr(wanted, field))}»، الناتج «{_shown(field, _actual_value(field, actual))}»"
+            shown = [_shown(field, value) for value in (getattr(wanted, field), _actual_value(field, actual))]
+            if field == "hotel" and not show_text:  # a hotel outside the team's list is words of a holdout message
+                shown = [value if value in HOTELS or value == "لا فندق" else "فندق خارج القائمة" for value in shown]
+            line = f"  - {name}: المتوقع «{shown[0]}»، الناتج «{shown[1]}»"
             if field == "loc_number" and actual.number_words and show_text:
                 line += f" (قرأه النموذج من: «{actual.number_words}»)"
             if field == "urgency":

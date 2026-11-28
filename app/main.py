@@ -65,8 +65,9 @@ MODES = ("live", "replay")
 PIN_VARIABLE = "RASD_PIN"
 PIN_OFF = "off"
 PIN_PROTECTED = ("/operator", "/api/operator", "/supervisor")
-# Actions on a case are protected too: /api/cases/<number>/<one of these>.
-PIN_PROTECTED_ACTIONS = ("acknowledge", "confirm", "close", "card")
+# The board's actions on a case are protected too: /api/cases/<number>/<one of these>. The sender's own
+# requests (the answer to a question, the card photo) need the token their report was given instead.
+PIN_PROTECTED_ACTIONS = ("acknowledge", "confirm", "close")
 PIN_TRIES = 5
 PIN_LOCK_SECONDS = 60
 
@@ -205,7 +206,7 @@ def create_app(engine=None, db_path: Path = DEFAULT_DB, now=datetime.now, replay
             return the_engine().read(safe_text, photo_attached=photo_attached)
 
         report_id, case_id, joined, report = take_in(store, read, text, hotel, photo, source, now())
-        return answer_for(report_id, case_id, report, joined)
+        return {**answer_for(report_id, case_id, report, joined), "token": store.give_token(report_id)}
 
     def hear(audio: bytes, filename: str, hotel: str, source: str):
         """A voice note becomes words, then a report. Says how long each part took."""
@@ -296,7 +297,9 @@ def create_app(engine=None, db_path: Path = DEFAULT_DB, now=datetime.now, replay
         return hear(audio.file.read(), audio.filename or "note", hotel, source="voice")
 
     @app.post("/api/reports/{report_id}/answer")
-    def answer_question(report_id: int, reply: str = Form("")):
+    def answer_question(report_id: int, reply: str = Form(""), token: str = Form("")):
+        if not store.token_is_for_report(report_id, token):
+            return problem(403, copy.NOT_YOUR_REPORT)
         try:
             report, case_id, joined = store.answer_question(report_id, reply, now())
         except NothingToAnswer:
@@ -321,15 +324,17 @@ def create_app(engine=None, db_path: Path = DEFAULT_DB, now=datetime.now, replay
         return {"steps": store.step_record(case_id)}
 
     @app.post("/api/cases/{case_id}/card")
-    def show_card(case_id: int, photo: UploadFile = File(...)):
+    def show_card(case_id: int, photo: UploadFile = File(...), token: str = Form("")):
+        if not store.token_is_for_case(case_id, token):
+            return problem(403, copy.NOT_YOUR_REPORT)
         return identify(case_id, photo.file.read(), photo.content_type or "image/png")
 
     # --- what people do to a case ----------------------------------------------------------------
 
-    def act(action, case_id: int, who: str):
-        # The name comes with the action, or from the operator page, where it is written once.
-        who = who.strip() or store.setting("board_name", "")
-        if not who:
+    def act(action, case_id: int):
+        # The name is the one written once on the operator page (behind the PIN), never what the caller sends.
+        who = store.setting("board_name", "")
+        if not who.strip():
             return problem(400, copy.NAME_NEEDED)
         try:
             action(case_id, who.strip(), now())
@@ -340,16 +345,16 @@ def create_app(engine=None, db_path: Path = DEFAULT_DB, now=datetime.now, replay
         return {"ok": True}
 
     @app.post("/api/cases/{case_id}/acknowledge")
-    def acknowledge(case_id: int, who: str = Form("")):
-        return act(store.acknowledge, case_id, who)
+    def acknowledge(case_id: int):
+        return act(store.acknowledge, case_id)
 
     @app.post("/api/cases/{case_id}/close")
-    def close(case_id: int, who: str = Form("")):
-        return act(store.close, case_id, who)
+    def close(case_id: int):
+        return act(store.close, case_id)
 
     @app.post("/api/cases/{case_id}/confirm")
-    def confirm(case_id: int, who: str = Form("")):
-        return act(store.confirm, case_id, who)
+    def confirm(case_id: int):
+        return act(store.confirm, case_id)
 
     @app.get("/api/cases/{case_id}/events")
     def events(case_id: int):

@@ -570,3 +570,68 @@ until the owner writes them.
      (Urdu bus, Arabic "only") and "بار" (Urdu "time", also a word for a bar).
      "ضاعت 3 شنط" no longer confirms room 3; "مكيف 518" is still confirmed.
 
+## The outside review of 28 November 2026 (owner's decision 117 and items B to E)
+
+117. **One rule for a room, floor or elevator number** (owner's decision). The
+     owner stopped patching the rule by example: this replaces the confirming
+     parts of decisions 111 and 115 and the 25 November rule ("a room number
+     whose exact digits are written in the message is confirmed"). A number is
+     confirmed only if ALL hold:
+     1. it is the only number in the message, digits or spoken words alike (a
+        time, an age, a count, a bus number or a second room all count as
+        another number);
+     2. no count or time word follows it (Arabic and Urdu; `_COUNT_WORDS` in
+        `rasd/numbers.py`, with گھنٹے، گھنٹہ، منٹ، دن، بجے، حاجی، لوگ، بندے،
+        کھانا، کھانے added);
+     3. if a place word precedes it, that word is for the same kind of place
+        (منزل and فلور are floors);
+     4. the same checks apply to spoken numbers: the spoken path never confirms
+        what the digit path would refuse.
+     Kept: quoted words that parse to another number always send the report to
+     the supervisor. Anything else goes to the supervisor; the owner accepts
+     more needless referrals so that a wrong number never passes silently.
+     What the review found: "من خمس ساعات في الدور الثالث" read as floor 5
+     was confirmed through the spoken path. Two earlier tests are reversed by
+     this rule: "غرفة 412 في الدور 4" (room 412) and the third floor in
+     "من 5 ساعات في الدور الثالث" now go to the supervisor, because each
+     message has another number.
+     The review also asked to check `_COUNT_WORDS` for an invisible character
+     stuck to ساعة: there was none in the list or anywhere in the file.
+     Choices made in building it, for the owner to confirm: a lone "مية" is
+     read as water ("ما في مية"), not as a hundred, but it is a hundred inside
+     a longer number ("خمس مية"); a short word glued to a spoken number counts
+     ("بخمس"); a number written with a leading zero ("0412") is not the same
+     number as 412; and the numbers hidden by the privacy rules (phones,
+     passports) are not counted, because the rule only sees the masked text.
+118. **One privacy rule for phones and IDs** (review item B). A run of
+     digits, which may be split by spaces, dashes, dots or brackets and may
+     start with "+" or "(", holding eight digits or more is a phone or an ID
+     number and is hidden, unless it is a list of rooms: two or more groups of
+     the same length, 3 or 4 digits each, none starting with 0
+     ("غرف 101 102 103"). It replaces six separate patterns. Its known limits:
+     a phone written as same-length groups with no "+" and no leading 0
+     ("966 551 234 567") would be read as a list of rooms; a list of rooms of
+     mixed lengths ("905 1001 1002") is hidden, so it reaches the supervisor
+     without its rooms; a room written right after a phone with only a space
+     between them is hidden with it.
+119. **The holdout report never prints a hotel outside the team's list**
+     (review item C). In the wrong-report lines of the holdout section such a
+     hotel is printed as «فندق خارج القائمة». The pilgrim's name was already
+     never printed there.
+120. **The sender's token** (review item D). Each report gets a random token,
+     returned only in the reply to the phone that sent it. Answering the
+     report's question needs that token; sending a card photo needs the token
+     of a report in that case. These two no longer use the PIN. The PIN stays
+     for the operator page, the supervisor page and the board's acknowledge,
+     confirm and close. The board actions no longer take a name from the
+     caller: they sign with the board name saved on the operator page.
+121. **One address for every page, and the refused card in replay** (review
+     item E). `python -m demo.run` prints the board, the operator page and the
+     reporting page on the same address, so the PIN cookie reaches the big
+     screen. In replay mode a refused card shows its reason on `/supervisor`
+     («لم تُقرأ صورة البطاقة في وضع الإعادة»), and identifying the pilgrim
+     afterwards puts the case back to what it waited for before the card
+     (`waiting_before_card` in the cases table). The scenario card and
+     `DEMO.md` say the card is photographed from the phone that sent the
+     report, and that the PIN is entered in the big-screen browser.
+

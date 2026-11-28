@@ -30,10 +30,9 @@ from rasd.numbers import (
     TEEN_ENDINGS,
     as_written,
     contains_name,
-    contains_words,
     contains_words_in_order,
     hundred_spellings,
-    digits_verdict,
+    place_number_confirmed,
     spoken_number,
     teen_spellings,
 )
@@ -264,24 +263,18 @@ class Understanding:
 
 
 def _number_is_confirmed(message: str, quote: str, number: str, kind: str) -> bool:
-    """Our own second reading of the room, floor or elevator number (owner's decisions 111 and 115).
+    """Our own second reading of the room, floor or elevator number (owner's decision 117).
 
-    - Never, if the words the model quoted read as another number than the one it returned.
-    - Never, if the message gives two different numbers for this place ("غرفة 220 لا استنى 202").
-    - Yes, if the message writes that number in digits right after a word for that place
-      ("غرفة 412", "الدور 7"), or as its only number with no time or count word after it
-      ("مكيف 518"). "من 5 ساعات" confirms nothing (rasd/numbers.py, digits_verdict).
-    - Yes, if the quoted words are spoken words (no digits), are really in the message,
-      and our parser reads the same number from them.
+    Never, if the words the model quoted read as another number than the one it returned.
+    Otherwise only if the message itself passes the owner's rule: that number is its only
+    number (digits or words), no count or time word follows it, and a place word before it
+    is for the same kind of place (rasd/numbers.py, place_number_confirmed). The quoted words
+    are only a check: they never confirm a number the message itself does not.
     """
     said = spoken_number(quote)
     if said is not None and said != number:
         return False
-    verdict = digits_verdict(message, number, kind)
-    if verdict != "no":
-        return verdict == "confirmed"
-    spoken = not re.search(r"[0-9]", to_western_digits(quote))
-    return spoken and said == number and contains_words(message, quote)
+    return place_number_confirmed(message, number, kind)
 
 
 # Reasons that come from what the report still lacks. They are worked out again

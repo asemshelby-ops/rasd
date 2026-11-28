@@ -12,6 +12,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.sender_client import SenderClient
+
 from app import copy, main
 from app.engine import ReplayEngine
 from app.main import create_app
@@ -81,7 +83,7 @@ def site(tmp_path):
     live, clock = LiveStandIn(), Clock()
     live.readings[scene.COUNTER_NOTE] = reading(**LOST)
     live.readings[scene.PILGRIM_NOTE] = reading(**LOST, pilgrim_name="زاہد کریم")
-    client = TestClient(create_app(engine=live, db_path=tmp_path / "rasd.db", now=clock))
+    client = SenderClient(create_app(engine=live, db_path=tmp_path / "rasd.db", now=clock))
     client.live, client.clock, client.db = live, clock, tmp_path / "rasd.db"
     return client
 
@@ -150,7 +152,7 @@ def test_an_unknown_mode_is_refused(site):
 
 def test_the_mode_survives_a_restart(site):
     site.post("/api/operator/mode", data={"mode": "replay"})
-    again = TestClient(create_app(engine=LiveStandIn(), db_path=site.db))
+    again = SenderClient(create_app(engine=LiveStandIn(), db_path=site.db))
     assert again.get("/api/operator/status").json()["mode"] == "replay"
 
 
@@ -325,7 +327,7 @@ def test_twelve_phones_at_once_lose_no_report(tmp_path):
 def test_the_board_is_still_there_after_the_laptop_program_restarts(site):
     site.post("/api/reports", data={"text": "ما في موية في غرفة 907", "hotel": scene.REPORTING_HOTEL})
     site.post("/api/cases/1/acknowledge", data={"who": "سالم"})
-    again = TestClient(create_app(engine=LiveStandIn(), db_path=site.db, now=site.clock))
+    again = SenderClient(create_app(engine=LiveStandIn(), db_path=site.db, now=site.clock))
     (case,) = again.get("/api/board").json()["cases"]
     assert case["id"] == 1 and case["acknowledged"] is True
 

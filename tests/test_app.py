@@ -11,6 +11,8 @@ from datetime import datetime, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.sender_client import SenderClient
+
 from app import copy
 from app.main import create_app
 from rasd.cards import CardReading
@@ -78,7 +80,7 @@ class Clock:
 def site(tmp_path):
     engine, clock = StandInEngine(), Clock()
     app = create_app(engine=engine, db_path=tmp_path / "rasd.db", now=clock)
-    client = TestClient(app)
+    client = SenderClient(app)
     client.engine, client.clock, client.db = engine, clock, tmp_path / "rasd.db"
     return client
 

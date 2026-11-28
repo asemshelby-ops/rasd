@@ -12,6 +12,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.sender_client import SenderClient
+
 from app import copy
 from app.main import create_app
 from demo import make_scene_assets as scene
@@ -61,7 +63,7 @@ class Clock:
 @pytest.fixture
 def site(tmp_path):
     clock = Clock()
-    client = TestClient(create_app(engine=SceneEngine(), db_path=tmp_path / "rasd.db", now=clock))
+    client = SenderClient(create_app(engine=SceneEngine(), db_path=tmp_path / "rasd.db", now=clock))
     client.clock = clock
     return client
 

@@ -9,6 +9,8 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.sender_client import SenderClient
+
 from app import copy
 from app.main import create_app
 from rasd.askback import answer, ask_back
@@ -47,7 +49,7 @@ class Clock:
 
 def make_site(tmp_path, **options):
     engine, clock = Engine(), Clock()
-    client = TestClient(create_app(engine=engine, db_path=tmp_path / "rasd.db", now=clock, **options))
+    client = SenderClient(create_app(engine=engine, db_path=tmp_path / "rasd.db", now=clock, **options))
     client.engine, client.clock = engine, clock
     return client
 

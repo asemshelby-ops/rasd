@@ -10,7 +10,9 @@ What is in it:
 Merging uses the tested rules in rasd/incidents.py; nothing is decided here.
 """
 
+import hmac
 import json
+import secrets
 import sqlite3
 import threading
 from dataclasses import asdict, replace
@@ -121,6 +123,10 @@ class Store:
             self.db.execute("alter table reports add column language text")  # a file made before the design pass
         if "skipped" not in [row["name"] for row in self.db.execute("pragma table_info(steps)")]:
             self.db.execute("alter table steps add column skipped integer default 0")  # a file made before skipped steps
+        if "token" not in [row["name"] for row in self.db.execute("pragma table_info(reports)")]:
+            self.db.execute("alter table reports add column token text")  # a file made before sender tokens
+        if "waiting_before_card" not in [row["name"] for row in self.db.execute("pragma table_info(cases)")]:
+            self.db.execute("alter table cases add column waiting_before_card integer")  # a file made before this
         self.lock = threading.Lock()  # the pages are served from several threads
 
     # --- settings and clearing ------------------------------------------------------------
@@ -199,6 +205,24 @@ class Store:
                     )
             self._log(case_id, received_at, source, "reported")
             return report_id, case_id, joined
+
+    def give_token(self, report_id: int) -> str:
+        """A random token for the phone that sent this report: only that phone may answer it or send its card."""
+        token = secrets.token_urlsafe(24)
+        with self.lock, self.db:
+            self.db.execute("update reports set token = ? where id = ?", (token, report_id))
+        return token
+
+    def token_is_for_report(self, report_id: int, token: str) -> bool:
+        with self.lock:
+            row = self.db.execute("select token from reports where id = ?", (report_id,)).fetchone()
+        return bool(token and row and row["token"]) and hmac.compare_digest(row["token"], token)
+
+    def token_is_for_case(self, case_id: int, token: str) -> bool:
+        """True if the token belongs to one of the reports in this case."""
+        with self.lock:
+            rows = self.db.execute("select token from reports where case_id = ? and token is not null", (case_id,)).fetchall()
+        return bool(token) and any(hmac.compare_digest(row["token"], token) for row in rows)
 
     def _absorb(self, case_id: int, report: Understanding, at: datetime) -> None:
         """Takes into the case what a report adds to it: a name, a photo, a replacement request."""
@@ -368,11 +392,17 @@ class Store:
             self._log(case_id, at, who, "confirmed")
 
     def send_to_supervisor(self, case_id: int, at: datetime, why: str) -> None:
-        """Puts an open case back in the supervisor's list, and logs why."""
+        """Puts an open case in the supervisor's list because its card was not read, and logs why.
+
+        What the case waited for before is kept, so identifying the pilgrim later puts it back.
+        """
         with self.lock, self.db:
             if self._incident(case_id).closed_at is not None:
                 raise CaseClosed
-            self.db.execute("update cases set waiting = 1 where id = ?", (case_id,))
+            self.db.execute(
+                "update cases set waiting_before_card = coalesce(waiting_before_card, waiting), waiting = 1 where id = ?",
+                (case_id,),
+            )
             self._log(case_id, at, copy.STEP_BY_RASD, why)
 
     def is_open_lost_pilgrim(self, case_id: int) -> bool:
@@ -420,6 +450,11 @@ class Store:
             self.db.execute(
                 "update cases set identified = ?, pilgrim_name = coalesce(pilgrim_name, ?) where id = ?",
                 (json.dumps(found, ensure_ascii=False), name, case_id),
+            )
+            # A case that waited only because its card was not read stops waiting once the pilgrim is identified.
+            self.db.execute(
+                "update cases set waiting = coalesce(waiting_before_card, waiting), waiting_before_card = null where id = ?",
+                (case_id,),
             )
             self.db.execute(
                 "insert into private_numbers (report_id, case_id, kind, value) values (null, ?, 'visa', ?)",
@@ -522,6 +557,9 @@ class Store:
                 case["messages"] = [row["safe_text"] for row in rows]
                 reasons = [reason for row in rows for reason in _report_from_json(row["report"]).reasons]
                 case["reasons"] = [copy.FLAG_REASONS[reason] for reason in dict.fromkeys(reasons)]
+                card = self.db.execute("select waiting_before_card from cases where id = ?", (case["id"],)).fetchone()
+                if card["waiting_before_card"] is not None:
+                    case["reasons"].append(copy.CARD_NOT_READ_REASON)
         return waiting
 
     def notifications(self) -> list[dict]:

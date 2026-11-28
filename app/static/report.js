@@ -15,6 +15,9 @@
   var record = document.getElementById("record");
   var message = document.getElementById("report-message");
   var lastCase = null;
+  // The token the server gives each report this phone sent: only it may answer the report or send its card.
+  var tokens = {}; // report number -> token
+  var caseTokens = {}; // case number -> the token of a report of this phone in that case
 
   function say(words) { message.textContent = words || ""; message.hidden = !words; }
 
@@ -130,6 +133,8 @@
     if (!result.ok) { say((result.data && result.data.message) || T.wrong); return; }
     say("");
     var data = result.data;
+    if (data.token && data.report_id) { tokens[data.report_id] = data.token; }
+    if (data.case_id && tokens[data.report_id]) { caseTokens[data.case_id] = tokens[data.report_id]; }
     if (data.heard) { bubble(T.heard + ": " + data.heard, true); }
     var reply = bubble(data.message, false);
     if (data.identified) { cardButton.hidden = true; return; }
@@ -150,6 +155,7 @@
     function sendReply(value) { // not "send": that name is the outer function this one calls
       var body = new FormData();
       body.append("reply", value);
+      body.append("token", tokens[data.report_id] || "");
       bubble(value, true);
       box.remove();
       send("/api/reports/" + data.report_id + "/answer", body);
@@ -224,6 +230,7 @@
     shrink(chosen, function (small) {
       var body = new FormData();
       body.append("photo", small, "card.jpg");
+      body.append("token", caseTokens[lastCase] || "");
       send("/api/cases/" + lastCase + "/card", body, function (result) {
         if (result.ok && result.data.notification) { bubble(result.data.notification, false); }
       });

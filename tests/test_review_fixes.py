@@ -13,6 +13,8 @@ import pytest
 import uvicorn
 from fastapi.testclient import TestClient
 
+from tests.sender_client import SenderClient
+
 from app import copy, main
 from app.main import create_app
 from rasd.askback import answer, ask_back
@@ -67,7 +69,7 @@ class Clock:
 @pytest.fixture
 def site(tmp_path):
     engine, clock = Engine(), Clock()
-    client = TestClient(create_app(engine=engine, db_path=tmp_path / "rasd.db", now=clock))
+    client = SenderClient(create_app(engine=engine, db_path=tmp_path / "rasd.db", now=clock))
     client.engine, client.clock, client.db = engine, clock, tmp_path / "rasd.db"
     return client
 
@@ -111,7 +113,7 @@ def test_the_board_and_the_switch_answer_while_a_reading_is_slow(tmp_path):
 def test_with_no_claude_key_a_report_is_still_saved_and_goes_to_the_supervisor(tmp_path, monkeypatch):
     monkeypatch.delenv("RASD_CLAUDE_KEY", raising=False)
     monkeypatch.setattr("rasd.understand.load_dotenv", lambda *a, **k: None)
-    site = TestClient(create_app(db_path=tmp_path / "rasd.db"))
+    site = SenderClient(create_app(db_path=tmp_path / "rasd.db"))
     reply = site.post("/api/reports", data={"text": "ما في موية في غرفة 907", "hotel": HOTEL})
     assert reply.status_code == 200 and copy.SENT_TO_SUPERVISOR in reply.json()["message"]
     assert site.get("/api/board").json()["cases"][0]["state"] == "waiting"
@@ -142,7 +144,7 @@ def test_the_operator_check_sees_the_key_in_the_env_file_without_putting_it_into
 
 
 def test_a_reply_after_the_case_is_closed_is_refused_and_the_closed_case_stays_as_it_was(tmp_path):
-    site = TestClient(create_app(db_path=tmp_path / "rasd.db"))
+    site = SenderClient(create_app(db_path=tmp_path / "rasd.db"))
     store = site.app.state.store
 
     def ac_report(hotel, reasons=()):
@@ -155,6 +157,7 @@ def test_a_reply_after_the_case_is_closed_is_refused_and_the_closed_case_stays_a
     store.add_report(ac_report(HOTEL), start, None, "text", "a")
     near_name, closed, _ = store.add_report(ac_report("برج السكينا", ("hotel_near_match",)), start + timedelta(minutes=5), None, "text", "b")
     store.close(closed, "موظف التجربة", start + timedelta(minutes=10))
+    token = store.give_token(near_name)  # the token the sender's phone got with the report
 
     def record():
         return [
@@ -163,7 +166,7 @@ def test_a_reply_after_the_case_is_closed_is_refused_and_the_closed_case_stays_a
         ]
 
     before = record()
-    reply = site.post(f"/api/reports/{near_name}/answer", data={"reply": "نعم"})
+    reply = site.post(f"/api/reports/{near_name}/answer", data={"reply": "نعم", "token": token})
     assert reply.status_code == 409 and reply.json()["message"] == copy.ALREADY_CLOSED
     assert record() == before and before[0]  # the steps of the closed case are all still there
 

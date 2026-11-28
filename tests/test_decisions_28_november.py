@@ -40,8 +40,9 @@ def test_floor_5_with_the_words_third_floor_goes_to_the_supervisor():
     assert not confirmed(report) and report.needs_confirmation
 
 
-def test_the_third_floor_read_as_3_is_still_confirmed():
-    assert confirmed(read_as(HOURS, "floor", "3", "الثالث"))
+def test_the_third_floor_read_as_3_goes_to_the_supervisor_too():
+    # Changed by decision 117: "5" is another number in the message, so nothing is confirmed.
+    assert not confirmed(read_as(HOURS, "floor", "3", "الثالث"))
 
 
 @pytest.mark.parametrize(
@@ -82,7 +83,6 @@ def test_digits_not_right_after_a_word_for_that_place_go_to_the_supervisor(messa
         ("مكيف 518", "room", "518", "518"),
         ("مكيف 518 ما يبرد", "room", "518", ""),
         ("المكيف ٥١٨ خربان", "room", "518", "٥١٨"),
-        ("غرفة 412 في الدور 4", "room", "412", "412"),
         ("الماء مقطوع 518 و الحاج تعبان", "room", "518", "518"),
     ],
 )
@@ -151,6 +151,8 @@ def test_in_replay_a_card_photo_that_is_not_the_saved_one_sends_the_case_to_the_
 
     from fastapi.testclient import TestClient
 
+    from tests.sender_client import SenderClient
+
     from app import copy
     from app.main import create_app
     from demo import scene
@@ -164,7 +166,7 @@ def test_in_replay_a_card_photo_that_is_not_the_saved_one_sends_the_case_to_the_
             time.sleep(5)  # the dead internet
 
     live = Live()
-    site = TestClient(create_app(engine=live, db_path=tmp_path / "rasd.db", now=lambda: datetime(2026, 12, 23, 10)))
+    site = SenderClient(create_app(engine=live, db_path=tmp_path / "rasd.db", now=lambda: datetime(2026, 12, 23, 10)))
     site.post("/api/operator/mode", data={"mode": "replay"})
     case_id = site.post("/api/reports", data={"text": scene.COUNTER_NOTE, "hotel": scene.REPORTING_HOTEL}).json()["case_id"]
     started = time.monotonic()

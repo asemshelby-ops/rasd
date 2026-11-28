@@ -115,7 +115,7 @@ def contains_name(message: str, name: str) -> bool:
 # The words for each numbered place, as normalise() writes them, without "ال" or a glued short word.
 PLACE_WORDS = {
     "room": {"غرفه", "روم", "room", "جناح", "کمرہ", "کمره"},
-    "floor": {"دور", "طابق", "floor"},
+    "floor": {"دور", "طابق", "floor", "منزل", "فلور"},
     "elevator": {"مصعد", "اصنصير", "اسانسير", "لفت", "لفٹ", "elevator", "lift"},
 }
 # Words that may stand between the place word and its number: "غرفة رقم 412", "کمرہ نمبر 412".
@@ -130,7 +130,8 @@ _COUNT_WORDS = set(
     normalise(word) for word in (
         "شنطة شنط حقيبة حقائب كرتون كراتين وجبة وجبات باص باصات حافلة حافلات بطاقة بطايق بطاقات "
         "كرسي كراسي سوار أساور مرة مرات ساعة "
-        "بیگ بیگز تھیلا تھیلے کارڈ کارڈز کرسی کرسیاں دفعہ"
+        "بیگ بیگز تھیلا تھیلے کارڈ کارڈز کرسی کرسیاں دفعہ "
+        "گھنٹے گھنٹہ منٹ دن بجے حاجی لوگ بندے کھانا کھانے"  # owner's decision 117
     ).split()
 }
 
@@ -147,46 +148,76 @@ def _is_place_word(word: str, kind: str) -> bool:
     return _is_word_of(word, PLACE_WORDS[kind])
 
 
-def _numbers_written(message: str) -> list[tuple[str, str | None, bool]]:
-    """Each number written in digits: (its digits, the kind of place named right before it or None,
-    whether a time or count word comes right after it)."""
+# Words glued to the front of a spoken number: "بخمس", "لثلاث", "بالثالث".
+_GLUED_TO_NUMBER = ("بال", "لل", "كال", "فال", "ب", "ل", "ك", "ف")
+# "مية" alone is water in the dialect ("ما في مية"); it is a hundred only inside a longer number.
+_WATER = {"ميه", "مية"}
+
+
+def _number_word(word: str) -> str | None:
+    """The word as the number parser knows it ("بخمس" gives "خمس"), or None if it is not a number word."""
+    for form in (word, *(word[len(g):] for g in _GLUED_TO_NUMBER if word.startswith(g) and len(word) > len(g))):
+        if form.isdigit():
+            return None
+        if form == "و" or form in _FIRST_OF_TEEN or form in _TEN_WORDS or form in _HUNDRED_WORDS:
+            return form
+        if form in _THOUSAND_WORDS or _look_up(form) is not None:
+            return form
+    return None
+
+
+def _numbers_in(message: str) -> list[tuple[str, str, str]]:
+    """Every number in the message, written in digits or said in words: (its digits, the word right
+    before it with "رقم" skipped, the word right after it). Glued words count: "بغرفه412", "5ساعات"."""
     words = normalise(message).split()
-    found = []
-    for i, word in enumerate(words):
-        parts = re.fullmatch(r"(\D*?)([0-9]+)(\D*)", word)  # "412", or glued: "بغرفه412", "5ساعات"
-        if not parts:
+
+    def before(i: int) -> str:
+        if i > 1 and words[i - 1].lower() in _NUMBER_LABELS:
+            return words[i - 2]
+        return words[i - 1] if i > 0 else ""
+
+    found, i = [], 0
+    while i < len(words):
+        parts = re.fullmatch(r"(\D*?)([0-9]+)(\D*)", words[i])
+        if parts:
+            glued_before, digits, glued_after = parts.groups()
+            after = glued_after or (words[i + 1] if i + 1 < len(words) else "")
+            found.append((digits, glued_before or before(i), after))
+            i += 1
             continue
-        glued_before, digits, glued_after = parts.groups()
-        before = glued_before
-        if not before and i > 0:
-            before = words[i - 2] if words[i - 1].lower() in _NUMBER_LABELS and i > 1 else words[i - 1]  # skip "رقم"
-        kind = next((kind for kind in PLACE_WORDS if before and _is_place_word(before, kind)), None)
-        after = glued_after or (words[i + 1] if i + 1 < len(words) else "")
-        found.append((digits, kind, bool(after) and _is_word_of(after, _COUNT_WORDS)))
+        end = i
+        while end < len(words) and _number_word(words[end]) is not None:
+            end += 1
+        said = [_number_word(word) for word in words[i:end]]
+        taken = next((k for k in range(len(said), 0, -1) if said[0] != "و" and spoken_number(" ".join(said[:k]))), 0)
+        if not taken:
+            i += 1
+            continue
+        if not (taken == 1 and said[0] in _WATER):
+            after = words[i + taken] if i + taken < len(words) else ""
+            found.append((spoken_number(" ".join(said[:taken])), before(i), after))
+        i += taken
     return found
 
 
-def digits_verdict(message: str, number: str, kind: str) -> str:
-    """What the digits written in the message say about this room, floor or elevator number.
-
-    "two numbers"  the message gives two different numbers that may be for this place
-                   ("غرفة 220 لا استنى 202"): a person must look.
-    "confirmed"    the number comes right after a word for this place ("غرفة 412"), or it is the
-                   only number of the message and no time or count word follows it ("مكيف 518").
-    "no"           the digits do not confirm it ("من 5 ساعات", "غرفة 412 في الدور 3" for room 3).
+def place_number_confirmed(message: str, number: str, kind: str) -> bool:
+    """The owner's rule (decision 117): a room, floor or elevator number is confirmed only if
+    1. it is the only number in the message, digits or spoken words alike,
+    2. no count or time word follows it ("5 ساعات", "ثلاث شنط", "5 گھنٹے"),
+    3. a place word right before it, if there is one, is for the same kind of place.
     """
     if not number or kind not in PLACE_WORDS:
-        return "no"
-    found = _numbers_written(message)
-    for_this_place = {digits for digits, named, counts in found if named == kind or (named is None and not counts)}
-    if len(for_this_place) > 1:
-        return "two numbers"
-    if any(digits == number and named == kind for digits, named, _ in found):
-        return "confirmed"
-    alone = {digits for digits, _, _ in found} == {number}
-    if alone and all(not counts and named in (None, kind) for _, named, counts in found):
-        return "confirmed"
-    return "no"
+        return False
+    found = _numbers_in(message)
+    if {digits for digits, _, _ in found} != {number}:
+        return False
+    for _, word_before, word_after in found:
+        if word_after and _is_word_of(word_after, _COUNT_WORDS):
+            return False
+        named = next((place for place in PLACE_WORDS if word_before and _is_place_word(word_before, place)), None)
+        if named not in (None, kind):
+            return False
+    return True
 
 
 def contains_number(message: str, number: str) -> bool:

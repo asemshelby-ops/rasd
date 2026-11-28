@@ -8,6 +8,8 @@ from datetime import datetime
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.sender_client import SenderClient
+
 from app import copy
 from app.main import create_app
 from rasd.elm import SimulatedElm
@@ -36,7 +38,7 @@ class Engine:
 
 def make_site(tmp_path, **options):
     engine = Engine()
-    client = TestClient(create_app(engine=engine, db_path=tmp_path / "rasd.db", now=lambda: datetime(2026, 12, 23, 10), **options))
+    client = SenderClient(create_app(engine=engine, db_path=tmp_path / "rasd.db", now=lambda: datetime(2026, 12, 23, 10), **options))
     client.engine = engine
     return client
 
@@ -47,7 +49,7 @@ def a_case(site) -> int:
 
 # --- 2. the case actions ask for the PIN; a closed case cannot be confirmed ------------------------------------
 
-CASE_ACTIONS = ["acknowledge", "confirm", "close", "card"]
+CASE_ACTIONS = ["acknowledge", "confirm", "close"]  # the card needs the sender's token instead (review of 28 November)
 
 
 @pytest.mark.parametrize("action", CASE_ACTIONS)

@@ -134,7 +134,7 @@ def test_a_certificate_is_made_again_only_when_the_address_changed(tmp_path):
 def test_the_helper_prints_the_addresses_to_open_on_the_laptop_and_on_the_phones():
     lines = address_lines(["192.168.43.120"], port=8443, https=True)
     text = "\n".join(lines)
-    assert "https://localhost:8443/board" in text
+    assert "https://192.168.43.120:8443/board" in text  # the same address as the operator page (review of 28 November)
     assert "https://192.168.43.120:8443/report" in text
     assert "https://192.168.43.120:8443/operator" in text
 

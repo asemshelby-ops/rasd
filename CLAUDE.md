@@ -91,13 +91,14 @@ Confirmed by the owner on 25 November 2026 (before the run):
   replaced `--model`; the benchmark retries up to 6 times when the API says
   slow down.
 - The prompt lists the dialect words for 11 to 19, and a room number whose
-  exact digits are written in the message is confirmed. **Narrowed on 28
-  November 2026 (QUESTIONS.md, decisions 111 and 115):** the digits confirm
-  it right after a word for that place ("غرفة 412", "الدور 7"), or when they
-  are the only number of the message with no time or count word after them
-  ("مكيف 518"). Quoted words that read as another number, or two different
-  numbers for the same place ("غرفة 220 لا استنى 202"), always send the
-  report to the supervisor.
+  exact digits are written in the message is confirmed. **Replaced on 28
+  November 2026 by one rule (QUESTIONS.md, decision 117, which supersedes 111
+  and 115):** a number is confirmed only if it is the only number in the
+  message (digits or spoken words alike), no count or time word follows it,
+  and a place word before it, if any, is for the same kind of place. Quoted
+  words that read as another number always send the report to the
+  supervisor. More needless referrals are accepted; a wrong number never
+  passes silently.
 - Priority comes from the team's tables, not from the model. **This is a team
   decision based on the pilgrim's journey. It is not tuning to the test.**
 
@@ -131,7 +132,11 @@ Decided by the owner on 26 November 2026, after the morning report (built and te
   when the report was sent (`Store._join_open_case`). A reply with only a
   name does not run it.
 - The operator page and the supervisor page ask for a PIN (`RASD_PIN` in
-  `.env`; a random one is printed at start when it is not set).
+  `.env`; a random one is printed at start when it is not set). So do the
+  board's acknowledge, confirm and close, which sign with the board name saved
+  on the operator page, never with a name the caller sends. The sender's
+  answer and card photo need the random token the server gave their report
+  (review of 28 November 2026).
 - Speech to text is ready for the key: `python -m demo.check_speech FILE` tries
   one recording. The live service has still never been called.
 
@@ -219,15 +224,14 @@ Decided by the owner on 26 November 2026, after the morning report (built and te
   say numbers in dialect words; the engine must convert them to digits. Planned
   safeguard: the model also quotes the exact words it read the number from, and
   our own code re-reads that quote with a small dialect number parser; if the
-  two disagree or the quote cannot be checked, the report is flagged. A number
-  written in digits is confirmed without the quote when it comes right after a
-  word for that place (غرفة, روم, دور, طابق, مصعد, room, floor, with a glued
-  short word and "رقم" allowed), or when it is the only number of the message
-  and no time or count word follows it (ساعات, دقايق, حجاج, ...). If the quote
-  reads as another number, or the message gives two different numbers for the
-  same place, the report is flagged whatever else holds
-  (`_number_is_confirmed` in `rasd/understand.py`, `digits_verdict` in
-  `rasd/numbers.py`, decisions 111 and 115).
+  two disagree, the report is flagged. The number is confirmed only when the
+  message itself passes decision 117: it is the message's only number, in
+  digits or in spoken words, no count or time word follows it (Arabic and
+  Urdu, `_COUNT_WORDS`), and a place word before it is for the same kind of
+  place (غرفة, روم, دور, طابق, منزل, فلور, مصعد, room, floor). The spoken path
+  never confirms what the digit path would refuse
+  (`_number_is_confirmed` in `rasd/understand.py`, `place_number_confirmed`
+  in `rasd/numbers.py`).
   Report room accuracy for the `room_in_words` reports separately.
 - **How step 2 calls Claude:** SDK `anthropic` 2.x,
   `client.messages.parse(output_format=Reading)` with `effort` set to `medium`
@@ -298,8 +302,13 @@ Decided by the owner on 26 November 2026, after the morning report (built and te
 - The scene's words have one source, `demo/scene.py`. After changing them run
   `python -m demo.make_scene_assets`, `python -m demo.record_scene` (three
   paid calls) and the tests.
-- `/operator` and `/supervisor` ask for a PIN (`RASD_PIN`). In tests the PIN is
-  turned off by `tests/conftest.py`.
+- `/operator`, `/supervisor` and the board's acknowledge, confirm and close
+  ask for a PIN (`RASD_PIN`). In tests the PIN is turned off by
+  `tests/conftest.py`. The sender's answer and card need their report's token;
+  `tests/sender_client.py` is a test client that keeps and sends it.
+- `python -m demo.run` prints every page on one address: the PIN cookie is
+  kept per address, so the big screen must open the board on the address where
+  the PIN was entered.
 - `whatsapp_count/` must stay standard-library only and import nothing from
   the project. Two tests fail if it loads a network library.
 

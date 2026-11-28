@@ -9,6 +9,8 @@ from datetime import datetime, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.sender_client import SenderClient
+
 from app import copy
 from app.main import create_app
 from demo import scene
@@ -50,7 +52,7 @@ class Clock:
 @pytest.fixture
 def site(tmp_path):
     engine, clock = Engine(), Clock()
-    client = TestClient(create_app(engine=engine, db_path=tmp_path / "rasd.db", now=clock))
+    client = SenderClient(create_app(engine=engine, db_path=tmp_path / "rasd.db", now=clock))
     client.engine, client.clock = engine, clock
     return client
 
@@ -210,11 +212,12 @@ def test_the_name_given_on_the_operator_page_signs_the_actions_on_the_board(site
     assert "هشام" in site.get("/operator").text  # the page shows whose name signs
 
 
-def test_a_name_sent_with_the_action_still_wins(site):
+def test_the_name_saved_on_the_operator_page_signs_even_when_a_name_is_sent(site):
+    # Changed by the review of 28 November 2026 (item D): the server never takes a name from the caller.
     send(site, "ما في موية في غرفة 907")
     site.post("/operator/board-name", data={"name": "هشام"})
-    site.post("/api/cases/1/close", data={"who": "سالم"})
-    assert board(site)["cases"][0]["closed_by"] == "سالم"
+    TestClient.post(site, "/api/cases/1/close", data={"who": "سالم"})  # the plain client: the name goes to the server
+    assert board(site)["cases"][0]["closed_by"] == "هشام"
 
 
 def test_the_size_set_on_the_operator_page_reaches_the_board_and_has_limits(site):
