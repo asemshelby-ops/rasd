@@ -11,7 +11,10 @@ The place is the hotel together with the room, floor or elevator number.
 
 A lost pilgrim has no room, so that type has its own rule: two reports of a lost
 pilgrim from the same hotel within LOST_PILGRIM_WINDOW_MINUTES are one case, for
-example the counter employee's message and the pilgrim's own voice note.
+example the company office employee's message and the pilgrim's own voice note.
+
+Transport, catering and departure are problems of the whole hotel (HOTEL_WIDE_TYPES):
+same type + same hotel within MERGE_WINDOW_MINUTES is one incident, with no room needed.
 
 A message that is not a report (attendance, chat, a reply) makes no incident.
 
@@ -72,9 +75,22 @@ class Incident:
         return len(self.report_ids)
 
 
+# Problems of the whole hotel (owner's decision, 28 November 2026): the place is the
+# hotel alone, so same type + same hotel within MERGE_WINDOW_MINUTES is one incident.
+HOTEL_WIDE_TYPES = ("transport", "catering", "departure")
+
+
 def can_merge(report: Understanding) -> bool:
     """True when we are sure enough of the type and the place to merge this report."""
-    return report.type != "unclear" and report.loc_number is not None and not report.needs_confirmation
+    placed = report.hotel is not None if report.type in HOTEL_WIDE_TYPES else report.loc_number is not None
+    return report.type != "unclear" and placed and not report.needs_confirmation
+
+
+def _place(item) -> tuple:
+    """What "the same place" compares: the hotel alone for a hotel-wide type, else the hotel and the numbered place."""
+    if item.type in HOTEL_WIDE_TYPES:
+        return (item.type, item.hotel)
+    return (item.type, item.hotel, item.loc_kind, item.loc_number)
 
 
 def _may_take(incident: Incident, report: Understanding, sent_at: datetime, window: timedelta) -> bool:
@@ -82,8 +98,7 @@ def _may_take(incident: Incident, report: Understanding, sent_at: datetime, wind
     return (
         not incident.stays_alone
         and incident.closed_at is None
-        and (incident.type, incident.hotel, incident.loc_kind, incident.loc_number)
-        == (report.type, report.hotel, report.loc_kind, report.loc_number)
+        and _place(incident) == _place(report)
         and sent_at - incident.last_at <= window
     )
 

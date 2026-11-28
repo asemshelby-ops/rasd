@@ -398,3 +398,62 @@ def test_a_chat_reply_like_found_it_or_a_thumbs_up_never_closes_an_incident():
     add_report(incidents, 3, after(6), report(type="unclear", owner="supervisor", needs_confirmation=True, reasons=("unclear_type",)))
     add_report(incidents, 4, after(7), report(type="nusuk_card", owner="pilgrim_affairs"))
     assert all(incident.closed_at is None and incident.closed_by is None for incident in incidents)
+
+
+# --- transport, catering and departure: one incident per hotel (owner's decision, 28 November 2026) ---------
+
+HOTEL_WIDE = ("transport", "catering", "departure")
+
+
+def hotel_wide(type, **changes) -> Understanding:
+    """A clear report about the whole hotel: no room, no common area. The hotel is made up."""
+    fields = dict(type=type, owner="supervisor", hotel="قصر الغيم", loc_kind="none", loc_number=None)
+    fields.update(changes)
+    return report(**fields)
+
+
+@pytest.mark.parametrize("type", HOTEL_WIDE)
+def test_two_reports_of_the_same_type_from_the_same_hotel_are_one_incident(type):
+    assert grouped((0, hotel_wide(type)), (20, hotel_wide(type))) == [[1, 2]]
+
+
+@pytest.mark.parametrize("type", HOTEL_WIDE)
+def test_a_room_in_one_report_does_not_stop_the_hotel_wide_merge(type):
+    assert grouped((0, hotel_wide(type)), (5, hotel_wide(type, loc_kind="room", loc_number="907"))) == [[1, 2]]
+
+
+@pytest.mark.parametrize("type", HOTEL_WIDE)
+def test_two_hotels_are_two_incidents(type):
+    assert grouped((0, hotel_wide(type)), (5, hotel_wide(type, hotel="نزل الغدير"))) == [[1], [2]]
+
+
+@pytest.mark.parametrize("type", HOTEL_WIDE)
+def test_a_hotel_wide_report_without_a_hotel_never_merges(type):
+    assert grouped((0, hotel_wide(type, hotel=None)), (5, hotel_wide(type, hotel=None))) == [[1], [2]]
+
+
+def test_transport_and_catering_from_the_same_hotel_are_two_incidents():
+    assert grouped((0, hotel_wide("transport")), (5, hotel_wide("catering"))) == [[1], [2]]
+
+
+@pytest.mark.parametrize("type", HOTEL_WIDE)
+def test_the_hotel_wide_merge_uses_the_merge_window_from_the_latest_message(type):
+    late = MERGE_WINDOW_MINUTES + 1
+    assert grouped((0, hotel_wide(type)), (late, hotel_wide(type))) == [[1], [2]]
+    assert grouped((0, hotel_wide(type)), (40, hotel_wide(type)), (40 + MERGE_WINDOW_MINUTES, hotel_wide(type))) == [[1, 2, 3]]
+
+
+@pytest.mark.parametrize("type", HOTEL_WIDE)
+def test_a_hotel_wide_report_that_needs_confirmation_never_merges_and_nothing_merges_into_it(type):
+    waiting = hotel_wide(type, needs_confirmation=True, reasons=("low_confidence",))
+    assert grouped((0, hotel_wide(type)), (5, waiting)) == [[1], [2]]
+    assert grouped((0, waiting), (5, hotel_wide(type))) == [[1], [2]]
+
+
+@pytest.mark.parametrize("type", HOTEL_WIDE)
+def test_a_closed_hotel_wide_incident_takes_no_new_report(type):
+    incidents = group_reports(arrivals((0, hotel_wide(type))))
+    close_incident(incidents[0], closed_by="مشرف الوردية", at=after(10))
+    landed = add_report(incidents, 2, after(15), hotel_wide(type))
+    assert landed is not incidents[0]
+    assert [incident.report_ids for incident in incidents] == [[1], [2]]

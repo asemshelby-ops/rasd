@@ -1,8 +1,8 @@
 # Rasd — project rules and agreed decisions
 
 Rasd is a hackathon project (Elm hackathon for the Guests of Allah, Jeddah,
-22–24 December 2026) by a team of four students. A hotel counter employee at a
-Hajj service company sends a pilgrim's report as a voice message; the system
+22–24 December 2026) by a team of four students. The company's office employee at
+the hotel (the Hajj service company's seasonal desk in the lobby) sends a pilgrim's report as a voice message; the system
 turns it into a report with a type, a room, an owner and a deadline. This code
 is the base of a live demo: it must be reliable, simple to explain, and easy
 for students to maintain.

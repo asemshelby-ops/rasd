@@ -452,3 +452,47 @@ card, `DEMO.md`, `README.md` and the operator's step list say to press
 stage. The skipped-step behaviour is unchanged. `DEMO.md` has a line for the
 judges' questions on how to show a skipped step.
 
+## Transport, catering and departure (owner's decisions, 28 November 2026)
+
+Context from the owner's field experience: Rasd serves foreign pilgrims in the
+standard category (3-star hotels and residential buildings). The sender is the
+service company's office employee at its seasonal desk in the hotel lobby, or a
+pilgrim group leader, not the hotel's own reception.
+
+106. **Three new report types, each with its own owner** (owner's decision):
+     `transport` (a bus late, missing or broken down, or pilgrims left behind)
+     to the transport supervisor; `catering` to the catering contractor;
+     `departure` (the trip home or its flight delayed, or a pilgrim missed the
+     departure time) to the departure team. Default priorities are SAMPLE
+     values not yet reviewed by the team: transport urgent, catering medium,
+     departure urgent. Each stated risk still raises them one level.
+107. **Catering and gifts are split** (owner's decision): catering is any
+     problem with the package's daily meals (missing, late, short, spoiled).
+     Gifts are extra distributions only (gifts, bags, water bottles and the
+     like). Both lines of the model prompt say so. Main report 48 ("وجبات
+     التوزيع") is still expected as `gifts`; the owner decides whether it changes.
+108. **Transport, catering and departure merge by hotel** (owner's decision),
+     like a lost pilgrim: same type and same hotel within the merge window
+     (60 minutes from the incident's latest message) is one incident, and no
+     room or common area is needed. A report without a hotel never merges. A
+     report that needs supervisor confirmation never merges and nothing merges
+     into it; a closed incident takes no new reports. In code:
+     `HOTEL_WIDE_TYPES` in `rasd/incidents.py`.
+109. **The sender is the company's office employee** (موظف مكتب الشركة), not
+     the hotel reception or "the counter" (owner's decision). Every screen,
+     `README.md`, `DEMO.md`, `CLAUDE.md` and the scene's Arabic voice note say
+     so. Code names such as `COUNTER_FILE` and `01_counter_arabic.wav` are kept,
+     so the saved files still load.
+
+110. **Main report 48 is catering** (owner's decision, 28 November 2026).
+     The report is a missed package meal («ما وصلتهم وجبات التوزيع اليوم»), so
+     it is catering under decisions 106 and 107. Those decisions were made before
+     this result was seen. Only the type, the owner and the priority changed;
+     the priority is what `rasd/routing.py` gives for catering with the elderly
+     risk (medium, one level up: urgent). Every other field and report is as it was.
+     Old row: `48,gifts,floor,7,medium,pilgrim_affairs,42,0,0,واحة الروضة,-,elderly,0,-,distribution of meals; dashes; hotel first`
+     New row: `48,catering,floor,7,urgent,catering_contractor,42,0,0,واحة الروضة,-,elderly,0,-,distribution of meals; dashes; hotel first`
+
+Not yet done: the main reports have no transport, catering or departure
+message, so `tests/test_data.py::test_every_report_type_is_covered` fails
+until the owner writes them.

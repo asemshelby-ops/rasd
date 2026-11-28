@@ -46,7 +46,7 @@
 45,no_nusuk_card,room,309,urgent,pilgrim_affairs,39,0,1,دار المنارة,مريم عبدالقادر,,0,-,never had a card; room in words; visa number given
 46,forgot_credentials,none,-,medium,pilgrim_affairs,40,0,0,نزل الياسمين,يوسف ابراهيم,,0,-,no punctuation
 47,gifts,room,318,normal,pilgrim_affairs,41,0,0,برج السكينة,-,,0,-,Urdu; hotel written in Urdu letters
-48,gifts,floor,7,medium,pilgrim_affairs,42,0,0,واحة الروضة,-,elderly,0,-,distribution of meals; dashes; hotel first
+48,catering,floor,7,urgent,catering_contractor,42,0,0,واحة الروضة,-,elderly,0,-,distribution of meals; dashes; hotel first
 49,nusuk_card,none,-,urgent,pilgrim_affairs,43,1,0,دار المنارة,-,,0,name,hotel but no name: ask whose card
 50,water,none,-,urgent,maintenance,44,1,0,نزل الياسمين,-,,0,place,a fault with a hotel and no room: ask for the room
 51,unclear,none,-,,supervisor,45,1,0,-,-,,0,type,a photo with no words: ask what the problem is

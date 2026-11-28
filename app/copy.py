@@ -143,12 +143,12 @@ REPLAY_MODE_ON = "وضع الإعادة يعمل: المشهد يُعرض من �
 FROM_SAVED = "من تسجيل محفوظ"
 SCENE_STEPS = "خطوات المشهد من الملفات المحفوظة"
 SCENE_STEPS_HELP = "كل زر يرسل الملف المحفوظ كأنه وصل الآن. اضغطها بالترتيب."
-STEP_COUNTER = "1. أرسل رسالة موظف الاستقبال"
+STEP_COUNTER = "1. أرسل رسالة موظف مكتب الشركة"
 STEP_PILGRIM = "2. أرسل رسالة الحاج"
 STEP_CARD = "3. اقرأ البطاقة التجريبية"
 # The last step is done on the board itself, so the case goes through every progress step on stage.
 STEP_ON_BOARD = f"4. على اللوحة: اضغط «{ACKNOWLEDGE}» ثم «{CLOSE}»"
-NO_CASE_FOR_CARD = "لا توجد حالة حاج تائه مفتوحة. أرسل رسالة موظف الاستقبال أولاً."
+NO_CASE_FOR_CARD = "لا توجد حالة حاج تائه مفتوحة. أرسل رسالة موظف مكتب الشركة أولاً."
 CLEAR_DEMO = "امسح حالات العرض"
 CLEAR_HELP = "يمسح كل ما على اللوحة قبل عرض جديد. لا يمكن التراجع."
 CLEAR_YES = "نعم، امسح كل الحالات"
@@ -212,5 +212,5 @@ def identified(company: str, hotel: str, room: str, supervisor: str) -> str:
 
 
 def notification(supervisor: str, company: str, at_hotel: str | None, case_id: int) -> str:
-    where = f"عند استقبال فندق {at_hotel}" if at_hotel else "عند أحد مكاتب الاستقبال"
+    where = f"عند مكتب الشركة في فندق {at_hotel}" if at_hotel else "عند أحد مكاتب الشركة"
     return f"إشعار ({SIMULATED}) إلى {supervisor}، مشرف شركة {company}: حاج من شركتكم تائه {where}. الحالة {case_id}."

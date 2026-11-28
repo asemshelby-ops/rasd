@@ -108,7 +108,12 @@ their passport number
 - water: no water, or a fault in the water supply
 - cleaning: the room needs cleaning, towels or bed linen
 - power_elevator: an electricity fault (power, lights, sockets) or an elevator fault
-- gifts: gifts, meals or other distributions that pilgrims did not receive
+- gifts: an extra distribution that pilgrims did not receive: gifts, bags, water \
+bottles and the like. Not the daily meals
+- transport: a bus is late, missing or broken down, or pilgrims were left behind
+- catering: any problem with the daily meals of the pilgrims' package: a meal is \
+missing, late, short or spoiled
+- departure: the trip home or its flight is delayed, or a pilgrim missed the departure time
 - unclear: the message reports a problem but does not say what it is, or it is \
 none of the above
 - not_a_report: the message reports no problem of a pilgrim. For example staff \

@@ -32,6 +32,9 @@ OWNER_BY_TYPE = {
     "cleaning": "housekeeping",
     "power_elevator": "maintenance",
     "gifts": "pilgrim_affairs",
+    "transport": "transport_supervisor",
+    "catering": "catering_contractor",
+    "departure": "departure_team",
     "unclear": "supervisor",
     "not_a_report": "nobody",
 }
@@ -49,6 +52,10 @@ PRIORITY_BY_TYPE = {
     "luggage": "medium",
     "cleaning": "normal",
     "gifts": "normal",
+    # SAMPLE VALUES, not yet reviewed by the team: the three types added on 28 November 2026.
+    "transport": "urgent",
+    "catering": "medium",
+    "departure": "urgent",
     "unclear": "urgent",  # nobody knows what it is yet, so it may be anything
     "not_a_report": "normal",  # never shown: a message that is not a report has no priority
 }
@@ -153,6 +160,9 @@ REQUIRED_BY_TYPE = {
     "cleaning": ("place",),
     "power_elevator": ("place",),
     "gifts": ("hotel_or_place", "who"),
+    "transport": ("hotel_or_place",),
+    "catering": ("hotel_or_place",),
+    "departure": ("hotel_or_place",),
     "unclear": (),
     "not_a_report": (),
 }
@@ -229,6 +239,9 @@ CHECKLISTS = {
         "هل أحد عالق أو في خطر",
     ),
     "gifts": ("اسم الحاج أو الغرفة أو الدور", "الفندق", "ما الذي لم يُستلم", "تاريخ التوزيع"),
+    "transport": ("الفندق", "رقم الحافلة أو المجموعة", "ما المشكلة: تأخر أم لم تحضر أم تعطلت أم تُرك حجاج", "عدد الحجاج", "الموعد والوجهة"),
+    "catering": ("الفندق", "أي وجبة", "ما المشكلة: لم تصل أم ناقصة أم متأخرة أم فاسدة", "عدد الحجاج"),
+    "departure": ("اسم الحاج أو المجموعة", "الفندق", "رقم الرحلة وموعدها", "ما المشكلة: تأخرت الرحلة أم فات الحاج الموعد"),
     "unclear": ("ما المشكلة", "أين", "من الحاج"),
     "not_a_report": (),
 }

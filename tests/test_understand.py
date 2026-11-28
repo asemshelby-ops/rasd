@@ -59,6 +59,15 @@ def test_owner_comes_from_the_routing_table_not_from_the_model():
     assert build_report(MESSAGE, reading(type="cleaning")).owner == "housekeeping"
 
 
+def test_a_late_bus_goes_to_the_transport_supervisor():
+    # Made-up message and hotel, not from the benchmark.
+    message = "الباص ما وصل فندق قصر الغيم والحجاج ينتظرون"
+    report = build_report(message, reading(type="transport", hotel="قصر الغيم", location_kind="none",
+                                           number_words="", location_number=""))
+    assert (report.type, report.owner) == ("transport", "transport_supervisor")
+    assert report.needs_confirmation is False
+
+
 def test_deadline_comes_from_the_routing_table():
     assert build_report(MESSAGE, reading()).deadline_minutes == DEADLINE_MINUTES["urgent"]
     assert build_report(MESSAGE, reading(type="cleaning")).deadline_minutes == DEADLINE_MINUTES["normal"]

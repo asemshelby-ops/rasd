@@ -9,12 +9,12 @@ from pathlib import Path
 
 SCENE_DIR = Path(__file__).resolve().parent / "scene"
 
-# The counter this scene is sent from. The pilgrim's own hotel is a different one.
+# The hotel whose company office (the service company's desk in the lobby) sends this scene. The pilgrim's own hotel is a different one.
 REPORTING_HOTEL = "برج السكينة"
 
 COUNTER_FILE = "01_counter_arabic.wav"
 COUNTER_NOTE = (
-    "السلام عليكم، معكم الاستقبال. عندنا حاج كبير في السن واقف عند الاستقبال، تايه وما يعرف فندقه، "
+    "السلام عليكم، معكم موظف مكتب الشركة. عندنا حاج كبير في السن واقف عند مكتبنا، تايه وما يعرف فندقه، "
     "ما يتكلم عربي، يتكلم أردو بس، وما هو من حجاج شركتنا."
 )
 PILGRIM_FILE = "02_pilgrim_urdu.wav"

@@ -15,6 +15,9 @@ TYPES = {
     "cleaning": "نظافة الغرفة",
     "power_elevator": "عطل كهرباء أو مصعد",
     "gifts": "هدايا أو توزيعات لم تُستلم",
+    "transport": "مشكلة نقل أو حافلة",
+    "catering": "مشكلة في الوجبات",
+    "departure": "مشكلة في المغادرة أو رحلة العودة",
     "unclear": "غير واضح",
     "not_a_report": "ليست بلاغاً",
 }
@@ -58,6 +61,9 @@ OWNERS = {
     "luggage_team": "فريق الأمتعة",
     "maintenance": "الصيانة",
     "housekeeping": "التدبير الفندقي",
+    "transport_supervisor": "مشرف النقل",
+    "catering_contractor": "متعهد الإعاشة",
+    "departure_team": "فريق المغادرة",
     "supervisor": "مشرف الوردية",
     "nobody": "لا أحد (ليست بلاغاً)",
 }

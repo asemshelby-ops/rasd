@@ -1,12 +1,12 @@
 {
   "note": "What the real model read in the demo scene. Written by `python -m demo.record_scene`; do not edit by hand.",
-  "recorded_on": "2026-11-25",
+  "recorded_on": "2026-11-28",
   "model": "claude-haiku-5-5",
   "readings": {
-    "السلام عليكم، معكم الاستقبال. عندنا حاج كبير في السن واقف عند الاستقبال، تايه وما يعرف فندقه، ما يتكلم عربي، يتكلم أردو بس، وما هو من حجاج شركتنا.": {
+    "السلام عليكم، معكم موظف مكتب الشركة. عندنا حاج كبير في السن واقف عند مكتبنا، تايه وما يعرف فندقه، ما يتكلم عربي، يتكلم أردو بس، وما هو من حجاج شركتنا.": {
       "type": "lost_pilgrim",
       "hotel": "",
-      "location_kind": "common_area",
+      "location_kind": "none",
       "number_words": "",
       "location_number": "",
       "pilgrim_name": "",
@@ -17,7 +17,7 @@
         },
         {
           "kind": "alone_or_lost",
-          "words": "تايه وما يعرف فندقه"
+          "words": "تايه"
         }
       ],
       "partial_words": "",
@@ -33,7 +33,7 @@
       "risks": [
         {
           "kind": "alone_or_lost",
-          "words": "میں راستہ بھول گیا ہوں۔ میں اکیلا ہوں"
+          "words": "میں راستہ بھول گیا ہوں، میں اکیلا ہوں"
         }
       ],
       "partial_words": "",

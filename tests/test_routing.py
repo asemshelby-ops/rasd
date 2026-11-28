@@ -204,6 +204,40 @@ def test_priority_and_owner_of_the_types_added_for_real_reports(type, priority, 
     assert OWNER_BY_TYPE[type] == owner
 
 
+@pytest.mark.parametrize(
+    "type, priority, owner",
+    [
+        ("transport", "urgent", "transport_supervisor"),
+        ("catering", "medium", "catering_contractor"),
+        ("departure", "urgent", "departure_team"),
+    ],
+)
+def test_transport_catering_and_departure_have_their_own_owner_and_sample_priority(type, priority, owner):
+    assert priority_for(type, risks=(), stage="makkah") == priority
+    assert OWNER_BY_TYPE[type] == owner
+
+
+@pytest.mark.parametrize("type", ["transport", "catering", "departure"])
+def test_a_stated_risk_raises_transport_catering_and_departure_one_level(type):
+    levels = list(URGENCIES)
+    default = levels.index(PRIORITY_BY_TYPE[type])
+    assert priority_for(type, risks=("elderly",), stage="makkah") == levels[max(default - 1, 0)]
+
+
+def test_an_unclear_type_still_goes_to_the_supervisor_as_urgent():
+    assert OWNER_BY_TYPE["unclear"] == "supervisor"
+    assert priority_for("unclear", risks=(), stage="makkah") == "urgent"
+
+
+def test_the_new_types_and_owners_have_arabic_labels_on_the_screens():
+    from app import copy
+
+    for type in ("transport", "catering", "departure"):
+        assert copy.TYPES[type]
+    for owner in ("transport_supervisor", "catering_contractor", "departure_team"):
+        assert copy.OWNERS[owner]
+
+
 def test_a_pilgrim_with_no_nusuk_card_is_critical_during_the_hajj_days_like_a_lost_card():
     assert priority_for("no_nusuk_card", risks=(), stage="hajj") == "critical"
 
