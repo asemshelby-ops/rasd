@@ -9,7 +9,8 @@
 <form id="composer" class="report-form" method="post" action="/report" enctype="multipart/form-data" style="display: contents">
 <header class="chat-top">
   <div class="chat-top-row">
-    <a class="brand" href="/">رصد</a>
+    {# Plain text, not a link: one stray tap must not leave the page and lose what was typed. #}
+    <strong class="brand">رصد</strong>
     <label for="hotel">{{ copy.SENDING_FROM }}</label>
     <select id="hotel" name="hotel">
       {% for name in hotels %}<option value="{{ name }}" {% if name == hotel %}selected{% endif %}>{{ name }}</option>{% endfor %}
@@ -18,7 +19,7 @@
   <p class="corner-label">{{ copy.PROTOTYPE_LABEL }}</p>
 </header>
 <h1 class="visually-hidden">{{ copy.REPORT_TITLE }}</h1>
-<ol id="chat" class="chat" aria-live="polite" aria-label="الرسائل">
+<ol id="chat" class="chat" aria-live="polite" aria-label="{{ copy.MESSAGES }}">
   {% if heard %}<li class="bubble mine" dir="auto">{{ copy.HEARD }}: {{ heard }}</li>{% endif %}
   {% if reply %}<li class="bubble theirs" dir="auto">{{ reply }}{% if question %}<br><strong>{{ copy.QUESTION_FROM_RASD }}: {{ question }}</strong>{% endif %}{% if steps %}{{ progress(steps, copy.YOUR_REPORT_STEPS) }}{% endif %}</li>{% endif %}
 </ol>
@@ -44,7 +45,7 @@
       </div>
     </details>
     <label class="visually-hidden" for="text">{{ copy.WRITE_HERE }}</label>
-    <textarea id="text" name="text" rows="1" placeholder="{{ copy.WRITE_HERE }}" dir="auto"></textarea>
+    <textarea id="text" name="text" rows="1" placeholder="{{ copy.WRITE_HERE_EXAMPLE }}" dir="auto"></textarea>
     <button type="submit">{{ copy.SEND }}</button>
   </div>
   {# The main action: one large round button, centred at the bottom. #}
@@ -61,6 +62,7 @@
 <script>window.RASD = {{ {
   "sendFailed": copy.SEND_FAILED, "sendTimeout": copy.SEND_TIMEOUT, "sending": copy.SENDING, "resend": copy.RESEND, "micBlocked": copy.MIC_BLOCKED,
   "record": copy.RECORD, "stopAndSend": copy.STOP_AND_SEND, "heard": copy.HEARD, "empty": copy.EMPTY_MESSAGE,
+  "voiceSent": copy.VOICE_SENT, "photoSent": copy.PHOTO_SENT, "photoChosen": copy.PHOTO_CHOSEN, "sendReply": copy.SEND_REPLY,
   "mockCard": copy.MOCK_CARD_NOTE, "wrong": copy.SOMETHING_WRONG,
   "stepsTitle": copy.YOUR_REPORT_STEPS, "stepStates": copy.STEP_STATES, "session": demo_session or ""
 } | tojson }};</script>

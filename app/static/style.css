@@ -50,7 +50,9 @@ h3 { font-size: 1.15rem; margin: 0; }
 .links { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: .8rem; }
 button, .button, .file-button { font-weight: 700; min-height: 48px; padding: .5rem 1.1rem; border-radius: 10px;
   border: 2px solid var(--text); background: var(--card); color: var(--text); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
-button.primary, button.close { background: var(--text); color: #FFFFFF; }
+button.primary { background: var(--text); color: #FFFFFF; }
+/* A tap is answered at once by the browser, with no grey box and no double-tap zoom. */
+button, summary, .file-button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 button:disabled { opacity: .6; cursor: progress; }
 .file-button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .file-button:focus-within { outline: 4px solid var(--text); outline-offset: 3px; }
@@ -76,7 +78,7 @@ input[type=text], input[type=password], select, textarea { padding: .4rem .6rem;
 .case.priority-medium { border-inline-start-color: var(--medium); }
 .case.priority-normal { border-inline-start-color: var(--normal); }
 .case-head { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
-.case-type { font-weight: 700; margin: .3rem 0 0; line-height: 1.3; }
+.case-type { font-weight: 700; margin: .3rem 0 0; line-height: 1.3; text-wrap: balance; }
 .case-place, .case-owner, .case-identified, .case-closed { margin: .15rem 0; }
 .case-owner, .case-identified, .case-closed { color: var(--muted); }
 .case-identified { border-top: 2px solid var(--line); padding-top: .3rem; }
@@ -98,11 +100,11 @@ input[type=text], input[type=password], select, textarea { padding: .4rem .6rem;
 
 /* --- the board. Its sizes are the brief's sizes at scale 1; the operator page scales them for the hall. --- */
 html.board-root { font-size: calc(16px * var(--board-scale, 1)); }
-.board-page main { padding: 0 1.5rem 2rem; }
-.board-head { display: flex; align-items: center; gap: 2.5rem; padding: .8rem 0; border-bottom: 2px solid var(--line); margin-bottom: 1rem; }
+.board-page main { padding: 0 1.5rem 5rem; } /* the bottom stays clear of the two fixed corner labels */
+.board-head { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 2.5rem; padding: .8rem 0; border-bottom: 2px solid var(--line); margin-bottom: 1rem; }
 .board-head .brand { font-size: 2.25rem; }
 .clock-now { font-size: 2.25rem; font-weight: 500; font-variant-numeric: tabular-nums; direction: ltr; }
-.counts { display: flex; gap: 2.5rem; margin: 0; margin-inline-start: auto; }
+.counts { display: flex; flex-wrap: wrap; gap: .4rem 2.5rem; margin: 0; margin-inline-start: auto; }
 .counts div { display: flex; align-items: baseline; gap: .6rem; }
 .counts dt { font-size: 1.25rem; color: var(--muted); }
 .counts dd { margin: 0; font-size: 2.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -160,11 +162,12 @@ html.board-root { font-size: calc(16px * var(--board-scale, 1)); }
 .bubble .sender { display: block; font-weight: 700; }
 .bubble time { display: block; color: var(--muted); }
 .bubble .options { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .5rem; }
+.bubble .options input { flex: 1 1 8rem; min-width: 0; } /* the typed answer stays inside its bubble */
 .report-page .message { margin: 0 .8rem .4rem; }
 .resend-row { margin: 0 .8rem .4rem; }
 .composer { background: var(--card); border-top: 2px solid var(--line); padding: .6rem .8rem .8rem; }
 .composer-row { display: flex; gap: .5rem; align-items: flex-end; }
-.composer textarea { flex: 1; min-height: 48px; resize: none; }
+.composer textarea { flex: 1; min-height: 48px; max-height: 10.5rem; resize: none; overflow-y: auto; } /* about six lines, then it scrolls */
 /* A suggestion for the next step: stands out by its heavy border, with no meaning colour. */
 .suggestion { width: 100%; justify-content: center; min-height: 56px; border-width: 4px; font-size: 1.1rem; margin-bottom: .6rem; }
 /* The one small "+" that opens the attachments. */
@@ -180,6 +183,13 @@ button.record-main { width: 88px; height: 88px; min-height: 88px; border-radius:
 button.record-main svg { width: 40px; height: 40px; fill: currentColor; }
 button.record-main.recording { background: var(--card); color: var(--text); }
 .record-caption { font-weight: 700; margin: .3rem 0 0; }
+/* Hover and press: a step to an existing token, with no transition. Dark buttons go to the muted token. */
+button:active:not(:disabled), .file-button:active, .more summary:active { background: var(--bg); }
+button.primary:active:not(:disabled), button.record-main:not(.recording):active:not(:disabled) { background: var(--muted); border-color: var(--muted); }
+@media (hover: hover) {
+  button:hover:not(:disabled), .file-button:hover, .more summary:hover { background: var(--bg); }
+  button.primary:hover:not(:disabled), button.record-main:not(.recording):hover:not(:disabled) { background: var(--muted); border-color: var(--muted); }
+}
 .photo-box { display: block; background: var(--bg); border: 2px dashed var(--muted); border-radius: 8px; padding: 1.2rem .6rem; text-align: center; margin: .3rem 0; }
 
 /* --- the Elm view and the before-and-after page --- */

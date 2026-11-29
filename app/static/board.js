@@ -80,6 +80,7 @@
 
   var refreshing = false; // one request at a time: a slow answer must not pile up more behind it
   var REFRESH_LIMIT_MS = 5000; // a request stuck longer than this is given up, so the board asks again
+  var CLOSE_AGAIN_MS = 4000; // how long the close button waits for its second tap
 
   function refresh() {
     if (!board || pressing || refreshing) { return; }
@@ -118,6 +119,14 @@
     board.addEventListener("click", function (event) {
       var button = event.target.closest("button[data-action]");
       if (!button) { return; }
+      // Closing cannot be undone: the first tap only asks for a second one, and is forgotten after a few seconds.
+      if (button.getAttribute("data-action") === "close" && !button.hasAttribute("data-again")) {
+        var said = button.textContent;
+        button.setAttribute("data-again", "");
+        button.textContent = window.RASD.closeAgain;
+        setTimeout(function () { button.removeAttribute("data-again"); button.textContent = said; }, CLOSE_AGAIN_MS);
+        return;
+      }
       button.disabled = true;
       fetch("/api/cases/" + button.getAttribute("data-case") + "/" + button.getAttribute("data-action"), { method: "POST" })
         .then(function (r) { return r.json().then(function (data) { return { ok: r.ok, data: data }; }); })

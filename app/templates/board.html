@@ -15,7 +15,7 @@
 {% block scripts %}
 <script>window.RASD = {{ {
   "connectionLost": copy.CONNECTION_LOST, "newCase": copy.NEW_CASE, "movedTo": copy.MOVED_TO,
-  "refreshMs": refresh_ms, "wrong": copy.SOMETHING_WRONG
+  "refreshMs": refresh_ms, "wrong": copy.SOMETHING_WRONG, "closeAgain": copy.CLOSE_AGAIN
 } | tojson }};</script>
 <script src="/static/board.js"></script>
 {% endblock %}

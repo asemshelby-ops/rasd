@@ -39,7 +39,10 @@ def test_a_voice_note_from_the_phone_reaches_the_board_and_is_closed_with_a_name
 
     case.locator('button[data-action="acknowledge"]').click()
     expect(case.get_by_text(copy.ACKNOWLEDGED, exact=True)).to_be_visible()
-    case.locator('button[data-action="close"]').click()
+    close = case.locator('button[data-action="close"]')
+    close.click()  # the first tap asks for a second one
+    expect(close).to_have_text(copy.CLOSE_AGAIN)
+    close.click()
     expect(case).to_have_attribute("data-state", "closed")
     expect(case.get_by_text(f"{copy.CLOSED_BY} {SIGNED_BY}")).to_be_visible()
 

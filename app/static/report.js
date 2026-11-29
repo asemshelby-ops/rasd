@@ -43,7 +43,12 @@
     return "";
   }
 
-  function say(words) { message.textContent = words || ""; message.hidden = !words; }
+  // A problem interrupts a screen reader (alert); news such as "sending" waits its turn (status).
+  function say(words, news) {
+    message.setAttribute("role", news ? "status" : "alert");
+    message.textContent = words || "";
+    message.hidden = !words;
+  }
 
   function bubble(words, mine) {
     var li = document.createElement("li");
@@ -81,7 +86,7 @@
     sendButton.disabled = on;
     record.disabled = on;
     resend.disabled = on;
-    say(on ? T.sending : "");
+    say(on ? T.sending : "", true);
   }
   function send(url, body, after) {
     lastSend = function () { send(url, body, after); };
@@ -137,6 +142,7 @@
     var holder = document.createElement("div");
     holder.setAttribute("data-steps-of", reportId);
     reply.appendChild(holder);
+    holder.setAttribute("data-drawn", JSON.stringify(steps));
     drawSteps(holder, steps);
     followed[reportId] = steps[steps.length - 1].state !== "current";
   }
@@ -147,6 +153,10 @@
       fetch("/api/reports/" + reportId + "/status").then(function (r) { return r.ok ? r.json() : null; }).then(function (status) {
         var holder = chat.querySelector('[data-steps-of="' + reportId + '"]');
         if (!status || !holder) { return; }
+        // Redrawn only when a step changed: the chat is a live region, so a redraw is read out again.
+        var drawn = JSON.stringify(status.steps);
+        if (holder.getAttribute("data-drawn") === drawn) { return; }
+        holder.setAttribute("data-drawn", drawn);
         drawSteps(holder, status.steps);
         followed[reportId] = status.steps[status.steps.length - 1].state !== "current";
       }).catch(function () { /* the network dropped: the next round asks again */ });
@@ -171,7 +181,10 @@
       for (var id in saved) { if (saved[id].caseId === lastCase) { saved[id].identified = true; } }
       keep();
     }
-    if (data.heard) { bubble(T.heard + ": " + data.heard, true); }
+    if (data.heard) { // the voice bubble becomes what was heard: one bubble per voice note
+      if (waitingVoice) { waitingVoice.textContent = T.heard + ": " + data.heard; } else { bubble(T.heard + ": " + data.heard, true); }
+    }
+    waitingVoice = null;
     var reply = bubble(data.message, false);
     if (data.identified) { cardButton.hidden = true; return; }
     if (data.case_id && data.type === "lost_pilgrim") { lastCase = data.case_id; } // the card is for this case only
@@ -213,8 +226,12 @@
       input.setAttribute("aria-label", data.question.text);
       var ok = document.createElement("button");
       ok.type = "button";
-      ok.textContent = "أرسل الرد";
+      ok.textContent = T.sendReply;
       ok.addEventListener("click", function () { if (input.value.trim()) { sendReply(input.value.trim()); } });
+      // The field is inside the report form: Enter would send the form, so here it sends the reply.
+      input.addEventListener("keydown", function (event) {
+        if (event.key === "Enter") { event.preventDefault(); ok.click(); }
+      });
       box.appendChild(input);
       box.appendChild(ok);
     }
@@ -253,6 +270,20 @@
     picture.src = address;
   }
 
+  // The text box grows with what is typed, up to its max-height in the stylesheet, then scrolls.
+  function grow() {
+    text.style.height = "auto";
+    text.style.height = text.scrollHeight + text.offsetHeight - text.clientHeight + "px";
+  }
+  text.addEventListener("input", grow);
+
+  // After a file is chosen the "+" list closes; a photo waits for the send, and the page says so.
+  var more = document.getElementById("more");
+  photo.addEventListener("change", function () {
+    more.open = false;
+    if (photo.files[0]) { say(T.photoChosen, true); }
+  });
+
   form.addEventListener("submit", function (event) {
     event.preventDefault();
     var words = text.value.trim();
@@ -261,8 +292,9 @@
     var body = new FormData();
     body.append("text", words);
     body.append("hotel", hotel.value);
-    bubble((file ? "📷 " : "") + words, true);
+    bubble(file ? (words ? T.photoSent + ": " + words : T.photoSent) : words, true);
     text.value = "";
+    grow();
     photo.value = "";
     if (!file) { send("/api/reports", body); return; }
     shrink(file, function (small) {
@@ -274,7 +306,7 @@
   card.addEventListener("change", function () {
     if (!card.files[0] || !lastCase) { return; }
     var chosen = card.files[0];
-    bubble("📷 " + T.mockCard, true);
+    bubble(T.photoSent + ": " + T.mockCard, true);
     card.value = "";
     shrink(chosen, function (small) {
       var body = new FormData();
@@ -289,14 +321,19 @@
   // A sound file recorded with the phone's own recorder, for a phone whose browser will not record.
   var audioFile = document.getElementById("audio-file");
   audioFile.addEventListener("change", function () {
+    more.open = false;
     if (!audioFile.files[0]) { return; }
     var body = new FormData();
     body.append("hotel", hotel.value);
     body.append("audio", audioFile.files[0]);
     audioFile.value = "";
-    bubble("🎤 …", true);
-    send("/api/voice", body);
+    sendVoice(body);
   });
+  var waitingVoice = null; // the sender's voice bubble, until the answer says what was heard
+  function sendVoice(body) {
+    waitingVoice = bubble(T.voiceSent, true);
+    send("/api/voice", body);
+  }
 
   // Voice: a phone browser only lets a page record on a secure connection. When it does not,
   // the button says so and the sender types instead.
@@ -327,8 +364,7 @@
         body.append("audio", new Blob(pieces, { type: kind }), "note." + ending);
         recorder = null;
         setRecording(false);
-        bubble("🎤 …", true);
-        send("/api/voice", body);
+        sendVoice(body);
       };
       recorder.start();
       setRecording(true);
