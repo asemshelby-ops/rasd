@@ -1,6 +1,8 @@
 # Ministry ticket path (مسار تذكرة الوزارة): design
 
-Status: **draft, waiting for the owner's approval.** No code is written until it is approved.
+Status: **approved by the owner on 5 December 2026, with two changes** (owner
+per centre; close with justified shortfall), both folded in below. Section 7
+records the answers. Keep the build to this scope.
 Date: 5 December 2026. Track 2 (operational intelligence and integration). Takes priority over the محضر-reply feature.
 
 ## 1. Why
@@ -47,7 +49,7 @@ on the operator page, never a name the caller sends; no API calls are needed
 
 - **A. Child = an ordinary row in `cases` (recommended).** The child gets a case
   id, so `steps`, `events`, `Store.close`, the board's overdue column and
-  `Store.clear` all work as they are. Three small new tables hold what a
+  `Store.clear` all work as they are. Four small new tables hold what a
   report case does not have. Cost: one branch in `Store._public` for the
   label, type, place, owner and deadline of a ticket child.
 - **B. Separate tables with their own steps and board column.** Duplicates the
@@ -65,6 +67,7 @@ on the operator page, never a name the caller sends; no API calls are needed
 tickets         (id, number, kind, deadline, created_at, created_by)
 ticket_centres  (case_id primary key, ticket_id, centre, total, deadline)
 centre_updates  (id, case_id, at, who, resolved, note)
+centre_shortfalls (case_id primary key, at, who, reason, note, short)
 ```
 
 A child's row in `cases` stores an `Incident` with type `ministry_ticket`
@@ -72,7 +75,7 @@ A child's row in `cases` stores an `Incident` with type `ministry_ticket`
 `report_ids []`, `first_at` = when the ticket was entered, and
 `stays_alone=True`. Checked in `rasd/incidents.py`: `_may_take` refuses any
 `stays_alone` incident and `_same_lost_pilgrim` needs type `lost_pilgrim`, so
-no report can ever merge into a child. `Store.clear()` also empties the three
+no report can ever merge into a child. `Store.clear()` also empties the four
 new tables.
 
 ### Pure rules (`rasd/tickets.py`, tested first)
@@ -91,12 +94,17 @@ new tables.
   characters. It is not personal data, so it is shown as typed.
   Kinds: `housing_confirmation`, `departure_request`, `other`.
 
-### Owner, priority, deadline (`rasd/routing.py`, SAMPLE values)
+### Owner, priority, deadline
 
-Team-editable tables, labelled sample like the other deadlines:
-`TICKET_OWNER = {housing_confirmation: pilgrim_affairs, departure_request:
-departure_team, other: supervisor}`; `TICKET_PRIORITY` = `urgent` for all three
-(so children sit in the "now" column, not the critical band). The deadline is
+Owner (owner's decision, not routed by ticket kind): each centre's child case
+is owned by that centre's head, shown as «رئيس مركز 101»; the parent ticket
+is owned by the company's liaison officer («ضابط الاتصال»), shown on the
+operator section and in the pack. Both words live in `app/copy.py`; nothing
+is added to `rasd/schema.OWNERS` (the model's list).
+
+Priority: `TICKET_PRIORITY = "urgent"` in `rasd/routing.py`, labelled SAMPLE
+like the other deadlines (so children sit in the "now" column, not the
+critical band). The deadline is
 the ministry's, typed in the form, not `DEADLINE_MINUTES`; a child has no
 acknowledge clock.
 
@@ -112,8 +120,34 @@ Every update (time, who, X, note) is its own row in `centre_updates` and an
 event in `events`. X may go up or down between 0 and N (each change is
 evidence); a closed child takes no more updates. The board's close and
 acknowledge buttons do not appear on a ticket card, and `Store.close` refuses
-a ticket child whose X < N, so a centre cannot be closed with a shortfall.
-The parent has no state of its own: it is complete when every child is closed.
+a ticket child whose X < N: the only way to close a centre short is the
+justified shortfall below. The parent has no state of its own: it is complete
+when every child is closed (fully, or with a justified shortfall).
+
+### Close with justified shortfall (إغلاق مع قصور مبرَّر), owner's decision
+
+- Allowed only for an open ticket child with X < N.
+- Needs a reason from a fixed list (codes in `rasd/tickets.py`, Arabic in
+  `copy.py`): `in_hospital` (الحاج في المستشفى), `did_not_arrive` (لم يصل
+  الحاج), `already_departed` (غادر الحاج), `other` (سبب آخر). `other`
+  requires a short note (1 to 200 characters, passed through
+  `rasd.privacy.redact`); for the others the note is optional. Any other
+  reason code is refused.
+- Needs the supervisor PIN typed into the close form, checked on the server
+  against `RASD_PIN` with `hmac.compare_digest`, on top of the page's PIN
+  cookie. A wrong typed PIN counts toward the existing five-tries lock.
+  (When the PIN is `off`, which only the tests use, the typed PIN is not
+  checked; the tests that prove this rule build the app with a real PIN.)
+- One reason covers the whole remainder N − X (my call: the `other` note can
+  explain a mix). Signed by the board name; stored in a new table
+  `centre_shortfalls (case_id primary key, at, who, reason, note, short)`;
+  logged in `events`; the case closes through `close_incident`, so the steps
+  record «أُغلقت» with time and who, and any step never reached is skipped.
+- The shortfall is **never counted as resolved**: X stays X, closure % stays
+  X ÷ N, shortfall % stays (N − X) ÷ N, and the overall % uses X only. The
+  board card, the operator table and the pack say «قصور مبرَّر: 5 حجاج —
+  الحاج في المستشفى» beside the percentages. A closed child takes no more
+  updates and no second shortfall close.
 
 ### Overdue
 
@@ -126,18 +160,21 @@ new in `board_view`.
 - **Operator page** (PIN), new section «تذاكر الوزارة»: the form (number,
   kind, ministry deadline, 12 fixed rows of centre / count / optional
   deadline; no script) and, per open ticket, a small table: centre, X of N,
-  closure %, shortfall %, deadline, and a form «سجّل المحلول» (X, note up to
-  200 characters, save). Overall % and a link to the pack.
+  closure %, shortfall %, deadline, a form «سجّل المحلول» (X, note up to
+  200 characters, save) and a form «أغلق مع قصور مبرَّر» (reason list, note,
+  supervisor PIN, close). Owner of the ticket: ضابط الاتصال. Overall % and a
+  link to the pack.
 - **Board card of a child**: label «تذكرة 0417»; type «تذكرة الوزارة: تأكيد
-  السكن»; place «مركز ضيافة 12»; owner; one line «حُلّ 40 من 120 · الإغلاق
-  33.3% · العجز 66.7%»; the progress steps; the close countdown. No note, no
-  name. The board shows the simulation label in a corner while any ticket
+  السكن»; place «مركز ضيافة 12»; owner «رئيس مركز 12»; one line «حُلّ 40 من
+  120 · الإغلاق 33.3% · العجز 66.7%», plus the justified-shortfall line when
+  there is one; the progress steps; the close countdown. No note, no name. The board shows the simulation label in a corner while any ticket
   case is on it (same style as the replay label).
 - **Response pack** `/operator/tickets/{id}/pack` (PIN, printable A4, like
   the scenario card): ticket number, kind, ministry deadline, entered when and
   by whom; overall totals and %; per centre: N, X, closure %, shortfall %,
   deadline, late or not, then the step record from `Store.step_record`
-  (time and who, or «تُخطّيت») and every update with its note. A step that
+  (time and who, or «تُخطّيت»), every update with its note, and the justified
+  shortfall (how many, reason, note, who, when) when there is one. A step that
   has no row is not printed. Printed time of the pack itself.
 - Label «محاكاة: لا ربط حقيقي بنظام الوزارة» on the operator section, every
   ticket card's board corner, and the pack.
@@ -172,18 +209,24 @@ child; the board JSON of a child holds no note; a note with a 10-digit number
 is masked; the pack lists exactly the recorded steps and updates (a never-
 acknowledged centre shows no in-progress time); every ticket screen carries
 the label; PIN on the new routes; `clear()` empties tickets; the scene ticket
-has 9 centres and exactly one early deadline.
+has 9 centres and exactly one early deadline; each child's owner is «رئيس
+مركز N» whatever the ticket kind, and the parent's is ضابط الاتصال.
 
-## 7. Open questions for the owner (my provisional answer in brackets)
+Justified shortfall, tests that prove the owner's rule: refused without a
+reason, with a reason not on the list, with `other` and no note, without the
+typed PIN, with a wrong typed PIN (and the fifth wrong try locks), on a child
+with X = N, on a closed child, twice; accepted with each listed reason and the
+right PIN; after it, X, closure % and shortfall % are exactly what they were
+before, the overall % is unchanged, the child is closed with time and who and
+skipped steps recorded, the board shows the shortfall line, the pack prints
+count, reason, note, who and when, and a 10-digit number in its note is masked.
 
-1. Owner per ticket kind [housing → شؤون الحجاج, departure → فريق المغادرة,
-   other → مشرف الوردية]. Or should each centre own its child («مدير مركز 12»)?
-2. Priority of a child [urgent, sample].
-3. Per-centre deadlines [optional column, never after the ministry's]. Needed
-   for "one goes overdue" in the scene.
-4. Overall % weighted by pilgrims [yes]. Is that how the ministry computes it?
-5. A centre that can never reach N (pilgrims did not arrive): no way to close
-   it with a shortfall [none for now; it stays open and late, and the pack
-   shows the shortfall].
-6. The label "on every screen" read as every screen that shows a ticket, not
-   the phone's reporting page [yes].
+## 7. The owner's answers (5 December 2026)
+
+1. Owner: each child is owned by its centre (رئيس المركز); the parent by the
+   company liaison officer (ضابط الاتصال). Not routed by ticket kind.
+2. Priority of a child: urgent, sample. Accepted.
+3. Per-centre deadlines, optional, never after the ministry's. Accepted.
+4. Overall % weighted by pilgrims; rounding down is correct. Accepted.
+5. Replaced by the close with justified shortfall (section 5).
+6. The label on every screen that shows a ticket. Accepted.
