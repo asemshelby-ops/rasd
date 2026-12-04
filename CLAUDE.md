@@ -18,7 +18,7 @@ these before changing anything:
   has not yet confirmed them, except the three listed below. Treat the rest as provisional.
 - `DEMO.md` (Arabic): demo-day guide. `WHATSAPP_COUNT.md` (Arabic): the counting tool.
 
-What exists (957 tests, `python -m pytest`, no key and no network needed):
+What exists (1192 tests pass and 1 known failure on 4 December 2026, `python -m pytest`, no key and no network needed):
 
 - `rasd/`: the rules. The model READS a message (`understand.py`); the team's
   tables DECIDE owner, priority and deadlines (`routing.py`); our code CHECKS
@@ -35,19 +35,27 @@ What exists (957 tests, `python -m pytest`, no key and no network needed):
 - `whatsapp_count/`: a separate, strictly local tool (standard library only).
 - `benchmark.py`, `data/` (58 main messages), `measurements/`, `comparison/`.
 
-**Final measurement** (25 November 2026, 12:30 UTC, one run of `python benchmark.py` on
-`claude-haiku-5-5`, 58 messages, saved in
-`measurements/stage6_final_benchmark.txt`): wrong and not sent to the
-supervisor 0 of 58; wrong and sent to the supervisor 1 (report 15); needless
-referrals 0; all fields right 57 of 58; spoken room numbers 15 of 15;
-non-reports recognised 6 of 6; real reports dropped 0; right question asked 6
-of 6; grouping 52 of 52; about $0.029 per run. Earlier runs of the night are in
-`PROGRESS.md`. The measurements of 25 November (42 and 35 reports) are kept in
+**Final measurement** (4 December 2026, one run of `python benchmark.py` on
+`claude-haiku-5-5`, 58 messages (Arabic 50, Urdu 8), saved in
+`measurements/2026-12-04_benchmark.txt`): wrong and not sent to the
+supervisor 0 of 58; wrong places among them 0; wrong and sent to the
+supervisor 1 (report 15); needless referrals 1 (report 3); all fields right
+56 of 58 (97%); spoken room numbers 15 of 15; non-reports recognised 6 of 6;
+real reports dropped 0; right question asked 6 of 6; grouping 49 of 52
+reports in the right incident (94%), 3 of 4 duplicate incidents grouped whole
+(expected 46 incidents, got 47); about $0.0304 per run. Tests the same day:
+1192 passed, 1 failed (`test_every_report_type_is_covered`: no `transport` or
+`departure` report in the expected answers), 16 deselected. The stage 6 run
+of 25 November is in `measurements/stage6_final_benchmark.txt`; earlier runs
+of the night are in `PROGRESS.md`. The measurements of 25 November (42 and 35 reports) are kept in
 `README.md` and `comparison/` and are not comparable.
 
-**Voice-to-board time**: 2.39 to 3.16 seconds in three runs on one machine,
-target under 8. Live speech to text and the upload from a phone were NOT part
-of it.
+**Voice-to-board time**: 2.59 to 3.78 seconds in three runs on one machine on
+4 December 2026 (`measurements/2026-12-04_voice_to_board.txt`; 2.39 to 3.16
+on 25 November), target under 8. Live speech to text and the upload from a
+phone were NOT part of it. On Windows, `python -m demo.measure_time` crashes
+at the end before printing (the open `measure.db` cannot be deleted), and it
+overwrites `measurements/stage4_voice_to_board.txt`.
 
 **Not real yet. Say so whenever results are reported:**
 
