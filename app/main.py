@@ -17,6 +17,7 @@ import os
 import secrets
 import time
 from datetime import datetime, timedelta
+from itertools import zip_longest
 from pathlib import Path
 
 from dotenv import dotenv_values
@@ -34,6 +35,7 @@ from rasd.elm import SimulatedElm
 from rasd.privacy import redact
 from rasd.text import to_western_digits
 from rasd.routing import CHECKLISTS, HOTELS
+from rasd.tickets import ROWS, TicketError, parse_deadline, parse_number, parse_resolved, parse_rows
 from rasd.understand import KEY_VARIABLE
 from rasd.voice import OPENAI_KEY_VARIABLE, VoiceError
 
@@ -131,18 +133,26 @@ def create_app(engine=None, db_path: Path = DEFAULT_DB, now=datetime.now, replay
     def pin_form(request: Request, next: str = "/operator"):
         return pin_page(request, next)
 
-    @app.post("/pin", response_class=HTMLResponse)
-    def pin_entered(request: Request, pin: str = Form(""), next: str = Form("/operator")):
+    def check_typed_pin(typed: str) -> str | None:
+        """None when the typed PIN is right, else what to say. Every wrong try counts toward one five-tries lock,
+        shared by the PIN page and the supervisor PIN of the justified-shortfall close."""
         moment = now()
         if doors["shut_until"] and moment < doors["shut_until"]:
-            return pin_page(request, next, copy.PIN_LOCKED, 429)
-        if not hmac.compare_digest(to_western_digits(pin).strip().encode(), app.state.pin.encode()):
+            return copy.PIN_LOCKED
+        if not hmac.compare_digest(to_western_digits(typed).strip().encode(), app.state.pin.encode()):
             doors["wrong"] += 1
             if doors["wrong"] >= PIN_TRIES:
                 doors["wrong"], doors["shut_until"] = 0, moment + timedelta(seconds=PIN_LOCK_SECONDS)
-                return pin_page(request, next, copy.PIN_LOCKED, 429)
-            return pin_page(request, next, copy.PIN_WRONG, 401)
+                return copy.PIN_LOCKED
+            return copy.PIN_WRONG
         doors["wrong"], doors["shut_until"] = 0, None
+        return None
+
+    @app.post("/pin", response_class=HTMLResponse)
+    def pin_entered(request: Request, pin: str = Form(""), next: str = Form("/operator")):
+        wrong = check_typed_pin(pin)
+        if wrong:
+            return pin_page(request, next, wrong, 429 if wrong == copy.PIN_LOCKED else 401)
         response = RedirectResponse(next if next in ("/operator", "/supervisor") else "/operator", status_code=303)
         response.set_cookie("rasd_pass", pass_token, httponly=True, samesite="lax")
         return response
@@ -196,6 +206,7 @@ def create_app(engine=None, db_path: Path = DEFAULT_DB, now=datetime.now, replay
             "cases": cases, "sections": sections, "counts": counts, "notifications": store.notifications(),
             "now": moment.isoformat(timespec="seconds"), "replay_mode": mode() == "replay",
             "refresh_ms": BOARD_REFRESH_SECONDS * 1000, "scale": float(store.setting("board_scale", "1.0")),
+            "ticket_on_board": any(case["ticket"] for case in cases),
         }  # fmt: skip
 
     # --- reports coming in -------------------------------------------------------------------
@@ -331,7 +342,7 @@ def create_app(engine=None, db_path: Path = DEFAULT_DB, now=datetime.now, replay
 
     # --- what people do to a case ----------------------------------------------------------------
 
-    def act(action, case_id: int):
+    def act(action, case_id: int, done: str | None = None):
         # The name is the one written once on the operator page (behind the PIN), never what the caller sends.
         who = store.setting("board_name", "")
         if not who.strip():
@@ -342,7 +353,9 @@ def create_app(engine=None, db_path: Path = DEFAULT_DB, now=datetime.now, replay
             return problem(409, copy.ALREADY_CLOSED)
         except NoSuchCase:
             return problem(404, copy.NOT_FOUND)
-        return {"ok": True}
+        except TicketError as e:
+            return problem(409, copy.TICKET_ERRORS[e.code])
+        return {"ok": True, "message": done} if done else {"ok": True}
 
     @app.post("/api/cases/{case_id}/acknowledge")
     def acknowledge(case_id: int):
@@ -480,6 +493,14 @@ def create_app(engine=None, db_path: Path = DEFAULT_DB, now=datetime.now, replay
             return hear((scene.SCENE_DIR / scene.COUNTER_FILE).read_bytes(), scene.COUNTER_FILE, scene.REPORTING_HOTEL, SAVED_SOURCE)
         if step == "pilgrim":
             return hear((scene.SCENE_DIR / scene.PILGRIM_FILE).read_bytes(), scene.PILGRIM_FILE, scene.REPORTING_HOTEL, SAVED_SOURCE)
+        if step == "ticket":  # the scene's ministry ticket, through the same rules as the form
+            at = now()
+            rows = [
+                (str(centre), str(count), (at + timedelta(minutes=minutes)).isoformat(timespec="seconds") if minutes else "")
+                for centre, count, minutes in scene.TICKET_CENTRES
+            ]
+            deadline = (at + timedelta(hours=scene.TICKET_HOURS)).isoformat(timespec="seconds")
+            return enter_ticket(scene.TICKET_NUMBER, scene.TICKET_KIND, deadline, rows)
         if step == "card":
             case_id = store.open_lost_pilgrim_case()
             if case_id is None:
@@ -521,6 +542,7 @@ def create_app(engine=None, db_path: Path = DEFAULT_DB, now=datetime.now, replay
         return page(
             request, "operator.html", mode=mode(), last_voice=app.state.last_voice, checks=checks(), message=message,
             board_name=store.setting("board_name", ""), board_scale=float(store.setting("board_scale", "1.0")),
+            tickets=store.tickets(now()), rows=ROWS,
         )  # fmt: skip
 
     def back_to_operator(result):
@@ -553,6 +575,57 @@ def create_app(engine=None, db_path: Path = DEFAULT_DB, now=datetime.now, replay
     @app.post("/operator/reset")
     def operator_reset_form(confirm: str = Form("")):
         return back_to_operator(clear(confirm))
+
+    # --- the ministry ticket path (SIMULATED): under /operator, so the PIN covers it ----------------------
+
+    def enter_ticket(number: str, kind: str, deadline: str, rows: list[tuple[str, str, str]]):
+        who = store.setting("board_name", "").strip()
+        if not who:
+            return problem(400, copy.NAME_NEEDED)
+        try:
+            number, ticket_deadline = parse_number(number), parse_deadline(deadline)
+            centres = parse_rows(rows, ticket_deadline)
+            store.open_ticket(number, kind, ticket_deadline, centres, who, now())
+        except TicketError as e:
+            return problem(400, copy.TICKET_ERRORS[e.code])
+        return {"message": copy.ticket_opened(number, len(centres))}
+
+    @app.post("/operator/tickets")
+    def operator_ticket(
+        number: str = Form(""), kind: str = Form(""), deadline: str = Form(""),
+        centre: list[str] = Form([]), count: list[str] = Form([]), centre_deadline: list[str] = Form([]),
+    ):  # fmt: skip
+        return back_to_operator(enter_ticket(number, kind, deadline, list(zip_longest(centre, count, centre_deadline, fillvalue=""))))
+
+    @app.post("/operator/tickets/centres/{case_id}/resolved")
+    def operator_resolved(case_id: int, resolved: str = Form(""), note: str = Form("")):
+        try:
+            count = parse_resolved(resolved)
+        except TicketError as e:
+            return back_to_operator(problem(400, copy.TICKET_ERRORS[e.code]))
+        return back_to_operator(act(lambda c, who, at: store.record_resolved(c, count, note, who, at), case_id, copy.RESOLVED_SAVED))
+
+    @app.post("/operator/tickets/centres/{case_id}/shortfall")
+    def operator_shortfall(case_id: int, reason: str = Form(""), note: str = Form(""), supervisor_pin: str = Form("")):
+        """Close with justified shortfall (owner's decision): the supervisor PIN is typed into the form,
+        on top of the page's PIN. When the PIN is off (the tests only), it is not asked."""
+        if app.state.pin != PIN_OFF:
+            if not supervisor_pin.strip():
+                return back_to_operator(problem(400, copy.SUPERVISOR_PIN_NEEDED))
+            wrong = check_typed_pin(supervisor_pin)
+            if wrong:
+                return back_to_operator(problem(401, wrong))
+        close = lambda c, who, at: store.close_with_shortfall(c, reason, note, who, at)  # noqa: E731
+        return back_to_operator(act(close, case_id, copy.SHORTFALL_CLOSED))
+
+    @app.get("/operator/tickets/{ticket_id}/pack", response_class=HTMLResponse)
+    def ticket_pack(request: Request, ticket_id: int):
+        """The response pack: printable, built only from what was recorded."""
+        try:
+            ticket = store.ticket(ticket_id, now())
+        except NoSuchCase:
+            return HTMLResponse(copy.TICKET_NOT_FOUND, status_code=404)
+        return page(request, "ticket_pack.html", ticket=ticket, printed_at=now().isoformat(timespec="seconds"))
 
     @app.get("/supervisor", response_class=HTMLResponse)
     def supervisor_page(request: Request):

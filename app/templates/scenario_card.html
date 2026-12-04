@@ -48,6 +48,15 @@
   </li>
 </ol>
 
+<section class="ticket-scene" aria-labelledby="ticket-scene-title">
+  <h2 id="ticket-scene-title">{{ copy.TICKETS_TITLE }} <span class="tag">{{ copy.SIMULATED_TICKET }}</span></h2>
+  <p class="do">في صفحة التشغيل يضغط المشغّل «{{ copy.STEP_TICKET }}»: تذكرة واحدة لتسعة مراكز ضيافة، بأرقام وأعداد مخترعة، ولكل مركز حالة على اللوحة يملكها رئيس المركز.</p>
+  <p class="say">«مركز المتابعة في الوزارة يفتح تذكرة واحدة تغطي مراكز كثيرة، واليوم تُتابع بالجداول والبريد. في رصد تدخل التذكرة مرة واحدة، وتنقسم إلى حالة لكل مركز. هذا {{ copy.SIMULATED }}: لا ربط حقيقي بنظام الوزارة.»</p>
+  <p class="do">يسجّل المحلول لمركزين حتى يكتملا («{{ copy.RECORD_RESOLVED }}»)، ثم يشير إلى المركز الذي انتقل إلى عمود «{{ copy.SECTIONS.late }}» على اللوحة.</p>
+  <p class="do">ثم يضغط «{{ copy.OPEN_PACK }}» ويطبعه.</p>
+  <p class="say">«ملف الرد مبني فقط مما سُجّل: كل مرحلة بوقتها ومن قام بها، ونسبة الإغلاق لا تقول 100% قبل حلّ آخر حاج.»</p>
+</section>
+
 <section class="fallback">
   <h2>{{ copy.CARD_IF_LIVE_FAILS }}</h2>
   <p class="do">افتح صفحة «{{ copy.OPERATOR_TITLE }}» من الجوال (العنوان ينتهي بـ <span dir="ltr">/operator</span>)، واضغط «{{ copy.SWITCH_TO_REPLAY }}»، ثم اضغط الخطوات الثلاث بالترتيب.</p>

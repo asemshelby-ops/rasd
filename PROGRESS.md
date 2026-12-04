@@ -180,3 +180,16 @@ each stage marked "measure", and at most 3 US dollars of API usage in total.
 - Progress steps on every case, on the board and back to the sender
   (QUESTIONS.md 100 to 105). Screenshots `screenshots/design/steps_*.png`.
   Tests: 950 passed. No API calls.
+
+## The ministry ticket path, build (5 December 2026, step 2)
+
+- Built to the approved design (`docs/superpowers/specs/2026-12-05-ministry-ticket-path-design.md`),
+  plan in `docs/superpowers/plans/2026-12-05-ministry-ticket-path.md`, test first.
+- New: `rasd/tickets.py` (row checks, closure rounded down, notes, reasons),
+  four tables and the ticket methods in `app/store.py`, the operator section,
+  the board card, the response pack `/operator/tickets/N/pack`, the scene
+  ticket (9 invented centres, one late after 2 minutes). QUESTIONS.md 131 to 140.
+- Checked by hand in the browser on a throwaway database: the scene ticket,
+  one centre resolved to N, the board card and the pack.
+- Tests: 1306 passed, 1 failed (the known `test_every_report_type_is_covered`),
+  16 deselected. 112 of them are new (`tests/test_ministry_ticket.py`). No API calls.

@@ -6,6 +6,8 @@ What is in it:
   events           the log: who did what to a case, and when
   private_numbers  passport and visa numbers. Nothing reads this table for a page.
   notifications    simulated notifications shown on the board
+  tickets, ticket_centres, centre_updates, centre_shortfalls
+                   the ministry ticket path (SIMULATED): one case per hospitality centre
 
 Merging uses the tested rules in rasd/incidents.py; nothing is decided here.
 """
@@ -25,8 +27,9 @@ from rasd.cases import replacement_request
 from rasd.display import screen_label
 from rasd.incidents import Incident, add_report, can_merge, close_incident
 from rasd.privacy import PrivateNumbers
-from rasd.routing import ACKNOWLEDGE_MINUTES, DEADLINE_MINUTES, HOTELS, OWNER_BY_TYPE
+from rasd.routing import ACKNOWLEDGE_MINUTES, DEADLINE_MINUTES, HOTELS, OWNER_BY_TYPE, TICKET_PRIORITY
 from rasd.schema import URGENCIES
+from rasd.tickets import KINDS, TICKET_TYPE, CentreRow, TicketError, check_shortfall, clean_note, closure
 from rasd.understand import Understanding
 
 TABLES = """
@@ -43,6 +46,18 @@ create table if not exists notifications (id integer primary key, case_id intege
 create table if not exists settings (name text primary key, value text);
 create table if not exists steps (
     case_id integer, step text, at text, who text, skipped integer default 0, primary key (case_id, step));
+create table if not exists tickets (id integer primary key, number text, kind text, deadline text, created_at text, created_by text);
+create table if not exists ticket_centres (case_id integer primary key, ticket_id integer, centre integer, total integer, deadline text);
+create table if not exists centre_updates (id integer primary key, case_id integer, at text, who text, resolved integer, note text);
+create table if not exists centre_shortfalls (case_id integer primary key, at text, who text, reason text, note text, short integer);
+"""
+
+# One row per centre case: its ticket, its pilgrims, X (the latest update, 0 before any) and its justified shortfall.
+_CENTRES = """
+select c.case_id, c.ticket_id, c.centre, c.total, c.deadline, t.number, t.kind,
+    coalesce((select u.resolved from centre_updates u where u.case_id = c.case_id order by u.id desc limit 1), 0) as resolved,
+    s.short, s.reason, s.note as short_note, s.who as short_who, s.at as short_at
+from ticket_centres c join tickets t on t.id = c.ticket_id left join centre_shortfalls s on s.case_id = c.case_id
 """
 
 # How a report reached us. "saved" is a voice note the operator sent from the saved scene files.
@@ -148,7 +163,8 @@ class Store:
         A new demo session starts: a phone page that sees another session drops what it saved (decision 129).
         """
         with self.lock, self.db:
-            for table in ("reports", "cases", "events", "private_numbers", "notifications", "steps"):
+            for table in ("reports", "cases", "events", "private_numbers", "notifications", "steps",
+                          "tickets", "ticket_centres", "centre_updates", "centre_shortfalls"):
                 self.db.execute(f"delete from {table}")
             self.db.execute(
                 "insert or replace into settings (name, value) values ('demo_session', ?)", (secrets.token_hex(8),)
@@ -426,6 +442,8 @@ class Store:
         with self.lock, self.db:
             if self._incident(case_id).closed_at is not None:
                 raise CaseClosed
+            if self._centre(case_id) is not None:
+                raise TicketError("ticket_card")  # a centre is in progress only through a recorded update
             changed = self.db.execute(
                 "update cases set acknowledged_at = ?, acknowledged_by = ? where id = ? and acknowledged_at is null",
                 (at.isoformat(), who, case_id),
@@ -435,21 +453,159 @@ class Store:
                 self._step(case_id, "in_progress", at, who)
 
     def close(self, case_id: int, who: str, at: datetime) -> None:
-        """Closes a case through the one close action, which records the time and who closed it."""
+        """Closes a case through the one close action, which records the time and who closed it.
+
+        A ministry ticket's centre closes only when every pilgrim is resolved, or with a justified shortfall.
+        """
         with self.lock, self.db:
             incident = self._incident(case_id)
             if incident.closed_at is not None:
                 raise CaseClosed
-            close_incident(incident, closed_by=who, at=at)
-            self.db.execute("update cases set incident = ? where id = ?", (_incident_to_json(incident), case_id))
-            # Steps the case never went through are recorded as skipped, so the record cannot be read as if they happened.
-            reached = {row["step"] for row in self.db.execute("select step from steps where case_id = ?", (case_id,))}
-            for step in ("assigned", "in_progress"):
-                if step not in reached:
-                    self._step(case_id, step, at, incident.closed_by, skipped=True)
-                    self._log(case_id, at, incident.closed_by, f"skipped {step}")
-            self._log(case_id, at, incident.closed_by, "closed")
-            self._step(case_id, "closed", at, incident.closed_by)
+            centre = self._centre(case_id)
+            if centre is not None and centre["resolved"] < centre["total"]:
+                raise TicketError("not_all_resolved")
+            self._close(case_id, incident, who, at)
+
+    def _close(self, case_id: int, incident: Incident, who: str, at: datetime) -> None:
+        """The close itself, inside the caller's lock and transaction."""
+        close_incident(incident, closed_by=who, at=at)
+        self.db.execute("update cases set incident = ? where id = ?", (_incident_to_json(incident), case_id))
+        # Steps the case never went through are recorded as skipped, so the record cannot be read as if they happened.
+        reached = {row["step"] for row in self.db.execute("select step from steps where case_id = ?", (case_id,))}
+        for step in ("assigned", "in_progress"):
+            if step not in reached:
+                self._step(case_id, step, at, incident.closed_by, skipped=True)
+                self._log(case_id, at, incident.closed_by, f"skipped {step}")
+        self._log(case_id, at, incident.closed_by, "closed")
+        self._step(case_id, "closed", at, incident.closed_by)
+
+    # --- the ministry ticket path (SIMULATED): one case per hospitality centre ------------------------
+
+    def _centre(self, case_id: int):
+        """The centre row of a ticket's case, or None for an ordinary case. Inside the caller's lock."""
+        return self.db.execute(_CENTRES + " where c.case_id = ?", (case_id,)).fetchone()
+
+    def open_ticket(self, number: str, kind: str, deadline: datetime, rows: list[CentreRow], who: str, at: datetime) -> int:
+        """Enters a ministry ticket: one case per centre, owned by that centre's head. Returns the ticket id.
+
+        A centre's case holds no report, and stays alone: no report can ever merge into it (rasd/incidents.py).
+        """
+        if kind not in KINDS:
+            raise TicketError("bad_kind")
+        with self.lock, self.db:
+            ticket_id = self.db.execute(
+                "insert into tickets (number, kind, deadline, created_at, created_by) values (?, ?, ?, ?, ?)",
+                (number, kind, deadline.isoformat(), at.isoformat(timespec="seconds"), who),
+            ).lastrowid
+            for row in rows:
+                incident = Incident(
+                    type=TICKET_TYPE, hotel=None, loc_kind="none", loc_number=None, urgency=TICKET_PRIORITY,
+                    report_ids=[], first_at=at, last_at=at, stays_alone=True,
+                )  # fmt: skip
+                case_id = self.db.execute("insert into cases (incident) values (?)", (_incident_to_json(incident),)).lastrowid
+                self.db.execute(
+                    "insert into ticket_centres (case_id, ticket_id, centre, total, deadline) values (?, ?, ?, ?, ?)",
+                    (case_id, ticket_id, row.centre, row.total, row.deadline.isoformat()),
+                )
+                self._step(case_id, "received", at, who)
+                self._step(case_id, "assigned", at, "rasd")  # the owner comes from the table: the centre's head
+                self._log(case_id, at, who, f"ticket {number} entered")
+        return ticket_id
+
+    def record_resolved(self, case_id: int, resolved: int, note: str, who: str, at: datetime) -> None:
+        """Records "resolved X of N" for one centre. Each update is kept. X = N closes the centre."""
+        with self.lock, self.db:
+            incident = self._incident(case_id)
+            centre = self._centre(case_id)
+            if centre is None:
+                raise NoSuchCase
+            if incident.closed_at is not None:
+                raise CaseClosed
+            if not 0 <= resolved <= centre["total"]:
+                raise TicketError("bad_resolved")
+            self.db.execute(
+                "insert into centre_updates (case_id, at, who, resolved, note) values (?, ?, ?, ?, ?)",
+                (case_id, at.isoformat(timespec="seconds"), who, resolved, clean_note(note)),
+            )
+            self._log(case_id, at, who, f"resolved {resolved} of {centre['total']}")
+            if resolved > 0:
+                self._step(case_id, "in_progress", at, who)
+            if resolved == centre["total"]:
+                self._close(case_id, incident, who, at)
+
+    def close_with_shortfall(self, case_id: int, reason: str, note: str, who: str, at: datetime) -> None:
+        """Closes a centre whose pilgrims are not all resolved, for a reason from the fixed list (owner's decision).
+
+        The shortfall is never counted as resolved: X stays what it was. The caller checks the typed supervisor PIN.
+        """
+        with self.lock, self.db:
+            incident = self._incident(case_id)
+            centre = self._centre(case_id)
+            if centre is None:
+                raise NoSuchCase
+            if incident.closed_at is not None:
+                raise CaseClosed  # also a centre with X = N: reaching N closed it
+            note = check_shortfall(reason, note)
+            short = centre["total"] - centre["resolved"]
+            self.db.execute(
+                "insert into centre_shortfalls (case_id, at, who, reason, note, short) values (?, ?, ?, ?, ?, ?)",
+                (case_id, at.isoformat(timespec="seconds"), who, reason, note, short),
+            )
+            self._log(case_id, at, who, f"justified shortfall {short} ({reason})")
+            self._close(case_id, incident, who, at)
+
+    def tickets(self, now: datetime) -> list[dict]:
+        """Every ticket, the latest first, for the operator page."""
+        with self.lock:
+            ids = [row["id"] for row in self.db.execute("select id from tickets order by id desc")]
+        return [self.ticket(ticket_id, now) for ticket_id in ids]
+
+    def ticket(self, ticket_id: int, now: datetime) -> dict:
+        """One ticket with its centres, their updates, shortfalls and step records: what the operator page and
+        the response pack show. Notes are here (masked); this never goes to the big screen."""
+        with self.lock:
+            head = self.db.execute("select * from tickets where id = ?", (ticket_id,)).fetchone()
+            if head is None:
+                raise NoSuchCase
+            rows = self.db.execute(_CENTRES + " where c.ticket_id = ? order by c.case_id", (ticket_id,)).fetchall()
+            incidents = {
+                row["id"]: _incident_from_json(row["incident"])
+                for row in self.db.execute("select id, incident from cases where id in (select case_id from ticket_centres where ticket_id = ?)", (ticket_id,))
+            }  # fmt: skip
+            updates: dict[int, list[dict]] = {}
+            for row in self.db.execute(
+                "select case_id, at, who, resolved, note from centre_updates where case_id in "
+                "(select case_id from ticket_centres where ticket_id = ?) order by id", (ticket_id,)
+            ):  # fmt: skip
+                updates.setdefault(row["case_id"], []).append(dict(row))
+        centres = []
+        for row in rows:
+            incident = incidents[row["case_id"]]
+            done, short = closure(row["resolved"], row["total"])
+            deadline = datetime.fromisoformat(row["deadline"])
+            late = (incident.closed_at or now) > deadline
+            centres.append({
+                "case_id": row["case_id"], "centre": row["centre"], "place": copy.centre_place(row["centre"]),
+                "owner": copy.centre_head(row["centre"]), "total": row["total"], "resolved": row["resolved"],
+                "closure": done, "shortfall": short, "deadline": row["deadline"], "late": late,
+                "state": "closed" if incident.closed_at else ("late" if late else "open"),
+                "closed_at": incident.closed_at.isoformat(timespec="seconds") if incident.closed_at else None,
+                "closed_by": incident.closed_by,
+                "shortfall_record": None if row["short"] is None else {
+                    "short": row["short"], "reason": row["reason"], "reason_label": copy.SHORTFALL_REASONS[row["reason"]],
+                    "note": row["short_note"], "who": row["short_who"], "at": row["short_at"],
+                },
+                "updates": [{key: update[key] for key in ("at", "who", "resolved", "note")} for update in updates.get(row["case_id"], [])],
+                "steps": self.step_record(row["case_id"]),
+            })  # fmt: skip
+        resolved, total = sum(c["resolved"] for c in centres), sum(c["total"] for c in centres)
+        done, short = closure(resolved, total)
+        return {
+            "id": head["id"], "number": head["number"], "kind": head["kind"], "kind_label": copy.TICKET_KINDS[head["kind"]],
+            "deadline": head["deadline"], "created_at": head["created_at"], "created_by": head["created_by"],
+            "owner": copy.LIAISON_OFFICER, "centres": centres, "resolved": resolved, "total": total,
+            "closure": done, "shortfall": short, "complete": all(c["state"] == "closed" for c in centres),
+        }  # fmt: skip
 
     def identify(self, case_id: int, name: str, visa_number: str, record, at: datetime) -> str:
         """Records who the pilgrim is (from the simulated lookup) and the simulated notification. Returns its text."""
@@ -485,6 +641,7 @@ class Store:
             saved = self.db.execute("select distinct case_id from reports where source = ?", (SAVED_SOURCE,)).fetchall()
             spoken = self.db.execute("select case_id, language from reports where language is not null order by id").fetchall()
             stepped = self.db.execute("select case_id, step, at, skipped from steps").fetchall()
+            centres = {row["case_id"]: row for row in self.db.execute(_CENTRES)}
         from_saved = {row["case_id"] for row in saved}
         languages: dict[int, list[str]] = {}
         for row in spoken:  # each language once, in the order the reports came
@@ -500,7 +657,7 @@ class Store:
                 reached.setdefault(row["case_id"], {})[row["step"]] = row["at"]
         cases = [
             {
-                **self._public(row, now),
+                **self._public(row, now, centres.get(row["id"])),
                 "from_saved": row["id"] in from_saved,
                 "languages": languages.get(row["id"], []),
                 "steps": _steps_view(reached.get(row["id"], {}), skipped.get(row["id"], set())),
@@ -511,11 +668,33 @@ class Store:
         cases.sort(key=lambda case: (case["state"] == "closed", order.index(case["priority"]), case["first_at"]))
         return cases
 
-    def _public(self, row, now: datetime) -> dict:
+    def _public(self, row, now: datetime, centre=None) -> dict:
+        """One case as the board may show it. centre: its row of _CENTRES when it is a ministry ticket's centre."""
         incident = _incident_from_json(row["incident"])
-        acknowledge_minutes = ACKNOWLEDGE_MINUTES.get(incident.urgency)
-        acknowledge_due = incident.first_at + timedelta(minutes=acknowledge_minutes) if acknowledge_minutes else None
-        close_due = incident.first_at + timedelta(minutes=DEADLINE_MINUTES[incident.urgency])
+        if centre is None:
+            acknowledge_minutes = ACKNOWLEDGE_MINUTES.get(incident.urgency)
+            acknowledge_due = incident.first_at + timedelta(minutes=acknowledge_minutes) if acknowledge_minutes else None
+            close_due = incident.first_at + timedelta(minutes=DEADLINE_MINUTES[incident.urgency])
+            shown = {
+                # The number on the label is the one the first sender was told ("وصل البلاغ 7").
+                "label": screen_label(incident.report_ids[0], row["pilgrim_name"]),
+                "type": copy.TYPES[incident.type],
+                "place": copy.place_text(_screen_hotel(incident.hotel), incident.loc_kind, incident.loc_number),
+                "owner": copy.OWNERS[OWNER_BY_TYPE[incident.type]],
+                "ticket": False,
+            }
+        else:  # a centre has no acknowledge clock; its deadline is the one typed for it. Never its notes.
+            acknowledge_due, close_due = None, datetime.fromisoformat(centre["deadline"])
+            done, short = closure(centre["resolved"], centre["total"])
+            shown = {
+                "label": copy.ticket_label(centre["number"]),
+                "type": copy.ticket_type(centre["kind"]),
+                "place": copy.centre_place(centre["centre"]),
+                "owner": copy.centre_head(centre["centre"]),
+                "ticket": True,
+                "progress_text": copy.progress_text(centre["resolved"], centre["total"], done, short),
+                "shortfall_text": copy.shortfall_text(centre["short"], centre["reason"]) if centre["short"] is not None else None,
+            }
         acknowledged = row["acknowledged_at"] is not None
         next_due = acknowledge_due if acknowledge_due and not acknowledged else close_due
         if incident.closed_at is not None:
@@ -530,13 +709,9 @@ class Store:
         replacement = json.loads(row["replacement"]) if row["replacement"] else None
         return {
             "id": row["id"],
-            # The number on the label is the one the first sender was told ("وصل البلاغ 7").
-            "label": screen_label(incident.report_ids[0], row["pilgrim_name"]),
-            "type": copy.TYPES[incident.type],
-            "place": copy.place_text(_screen_hotel(incident.hotel), incident.loc_kind, incident.loc_number),
+            **shown,
             "priority": incident.urgency,
             "priority_label": copy.URGENCIES[incident.urgency],
-            "owner": copy.OWNERS[OWNER_BY_TYPE[incident.type]],
             "state": state,
             "waiting": bool(row["waiting"]) and state != "closed",  # the supervisor has not confirmed it yet
             "state_label": copy.STATES[state],

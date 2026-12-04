@@ -41,6 +41,81 @@
   <p class="next-on-board">{{ copy.STEP_ON_BOARD }}</p>
 </section>
 
+<section class="panel" aria-labelledby="tickets-title">
+  <h2 id="tickets-title">{{ copy.TICKETS_TITLE }}</h2>
+  <p><span class="tag">{{ copy.SIMULATED_TICKET }}</span></p>
+  <p>{{ copy.TICKET_OWNER }}: <b>{{ copy.LIAISON_OFFICER }}</b></p>
+  <form method="post" action="/operator/scene/ticket"><button type="submit" class="big">{{ copy.STEP_TICKET }}</button></form>
+  <form method="post" action="/operator/tickets">
+    <p class="row"><label for="ticket-number">{{ copy.TICKET_NUMBER }}</label>
+      <input id="ticket-number" name="number" type="text" maxlength="30" required></p>
+    <p class="row"><label for="ticket-kind">{{ copy.TICKET_KIND }}</label>
+      <select id="ticket-kind" name="kind">{% for code, label in copy.TICKET_KINDS.items() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select></p>
+    <p class="row"><label for="ticket-deadline">{{ copy.TICKET_DEADLINE }}</label>
+      <input id="ticket-deadline" name="deadline" type="datetime-local" required></p>
+    <table class="elm">
+      <caption>{{ copy.TICKET_ROWS_HELP }}</caption>
+      <thead><tr><th scope="col">{{ copy.CENTRE }}</th><th scope="col">{{ copy.PILGRIMS_COUNT }}</th><th scope="col">{{ copy.CENTRE_DEADLINE }}</th></tr></thead>
+      <tbody>
+      {% for i in range(1, rows + 1) %}
+      <tr>
+        <td><input name="centre" type="text" inputmode="numeric" maxlength="4" aria-label="{{ copy.CENTRE }} {{ i }}"></td>
+        <td><input name="count" type="text" inputmode="numeric" maxlength="5" aria-label="{{ copy.PILGRIMS_COUNT }} {{ i }}"></td>
+        <td><input name="centre_deadline" type="datetime-local" aria-label="{{ copy.CENTRE_DEADLINE }} {{ i }}"></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <button type="submit" class="primary">{{ copy.TICKET_SAVE }}</button>
+  </form>
+
+  {% for ticket in tickets %}
+  <article class="ticket" aria-labelledby="ticket-{{ ticket.id }}">
+    <h3 id="ticket-{{ ticket.id }}">{{ copy.ticket_label(ticket.number) }} · {{ ticket.kind_label }}</h3>
+    <p>{{ copy.TICKET_DEADLINE }}: {{ ticket.deadline[:16] | replace("T", " ") }}</p>
+    <p><b>{{ copy.OVERALL }}: {{ copy.progress_text(ticket.resolved, ticket.total, ticket.closure, ticket.shortfall) }}</b> · {{ copy.TICKET_COMPLETE if ticket.complete else copy.TICKET_OPEN }}</p>
+    <p><a class="button" href="/operator/tickets/{{ ticket.id }}/pack">{{ copy.OPEN_PACK }}</a></p>
+    <table class="elm">
+      <thead><tr><th scope="col">{{ copy.CENTRE }}</th><th scope="col">{{ copy.RESOLVED_OF }}</th><th scope="col">{{ copy.CLOSURE }}</th><th scope="col">{{ copy.SHORTFALL }}</th><th scope="col">{{ copy.CENTRE_DEADLINE }}</th></tr></thead>
+      <tbody>
+      {% for c in ticket.centres %}
+      <tr>
+        <th scope="row">{{ c.place }}</th>
+        <td>{{ copy.resolved_line(c.resolved, c.total) }}</td>
+        <td>{{ copy.percent(c.closure) }}</td>
+        <td>{{ copy.percent(c.shortfall) }}</td>
+        <td>{{ c.deadline[:16] | replace("T", " ") }}{% if c.late %} · {{ copy.STATES.late }}{% endif %}</td>
+      </tr>
+      <tr><td colspan="5">
+        {% if c.shortfall_record %}<p>{{ copy.shortfall_text(c.shortfall_record.short, c.shortfall_record.reason) }}</p>{% endif %}
+        {% if c.state == "closed" %}
+        <p>{{ copy.STATES.closed }}: {{ copy.CLOSED_BY }} {{ c.closed_by }}، {{ c.closed_at[11:16] }}</p>
+        {% else %}
+        <form method="post" action="/operator/tickets/centres/{{ c.case_id }}/resolved" class="row">
+          <label for="resolved-{{ c.case_id }}">{{ copy.RESOLVED_LABEL }}</label>
+          <input id="resolved-{{ c.case_id }}" name="resolved" type="text" inputmode="numeric" maxlength="5" value="{{ c.resolved }}" required>
+          <label for="note-{{ c.case_id }}">{{ copy.NOTE_LABEL }}</label>
+          <input id="note-{{ c.case_id }}" name="note" type="text" maxlength="200">
+          <button type="submit" class="primary">{{ copy.RECORD_RESOLVED }}</button>
+        </form>
+        <form method="post" action="/operator/tickets/centres/{{ c.case_id }}/shortfall" class="row">
+          <label for="reason-{{ c.case_id }}">{{ copy.SHORTFALL_REASON }}</label>
+          <select id="reason-{{ c.case_id }}" name="reason">{% for code, label in copy.SHORTFALL_REASONS.items() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select>
+          <label for="short-note-{{ c.case_id }}">{{ copy.NOTE_LABEL }}</label>
+          <input id="short-note-{{ c.case_id }}" name="note" type="text" maxlength="200">
+          <label for="supervisor-pin-{{ c.case_id }}">{{ copy.SUPERVISOR_PIN }}</label>
+          <input id="supervisor-pin-{{ c.case_id }}" name="supervisor_pin" type="password" inputmode="numeric" autocomplete="off">
+          <button type="submit">{{ copy.CLOSE_WITH_SHORTFALL }}</button>
+        </form>
+        {% endif %}
+      </td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </article>
+  {% endfor %}
+</section>
+
 <section class="panel" aria-labelledby="time-title">
   <h2 id="time-title">{{ copy.LAST_VOICE_TOOK }}</h2>
   {% if last_voice %}

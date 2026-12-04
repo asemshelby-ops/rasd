@@ -11,6 +11,10 @@
   <h3 class="case-type">{{ case.type }}</h3>
   <p class="case-place">{{ case.place }}</p>
   <p class="case-owner">{{ copy.TO_OWNER }}: {{ case.owner }}</p>
+  {% if case.ticket %}
+  <p class="case-place">{{ case.progress_text }}</p>
+  {% if case.shortfall_text %}<p class="case-note">{{ case.shortfall_text }}</p>{% endif %}
+  {% endif %}
   {{ progress(case.steps, copy.STEPS_TITLE) }}
   {% if case.count > 1 %}
   <p class="stamp">{{ case.count_text }}{% for language in case.languages %} <span class="language-chip">{{ language }}</span>{% endfor %}</p>
@@ -32,16 +36,20 @@
     {% endif %}
   </div>
   {% if case.replacement_due %}<p class="case-note"><a href="/cases/{{ case.id }}/replacement">{{ copy.OPEN_REQUEST }}</a></p>{% endif %}
+  {# A ministry ticket's centre is followed on the operator page only: no buttons on its card. #}
+  {% if not case.ticket %}
   <div class="actions">
     {% if case.waiting %}<button type="button" data-action="confirm" data-case="{{ case.id }}">{{ copy.CONFIRM }}</button>{% endif %}
     {% if not case.acknowledged and (not case.waiting or case.acknowledge_due) %}<button type="button" data-action="acknowledge" data-case="{{ case.id }}" class="primary">{{ copy.ACKNOWLEDGE }}</button>{% endif %}
     <button type="button" data-action="close" data-case="{{ case.id }}">{{ copy.CLOSE }}</button>
   </div>
   {% endif %}
+  {% endif %}
 </article>
 {% endmacro %}
 <div class="board" data-now="{{ now }}" data-scale="{{ scale }}">
 {% if replay_mode %}<p class="replay-corner" role="note">{{ copy.REPLAY_MODE_ON }}</p>{% endif %}
+{% if ticket_on_board %}<p class="replay-corner ticket-corner" role="note">{{ copy.SIMULATED_TICKET }}</p>{% endif %}
 {# The deadlines are trial values, and the screen must say so: a small label in the other corner. #}
 <p class="trial-corner" role="note">{{ copy.TRIAL_TIMES }}</p>
 <header class="board-head">

@@ -195,6 +195,68 @@ NOT_REPORTS_NOTE = "رسائل ليست بلاغات، فلم تصل إلى ال
 FOUND_IT_NOTE = "«لقيناها 👍» لم تُغلق شيئاً. الحالة تُغلق من رصد فقط، ويُسجَّل الوقت ومن أغلق."
 
 
+# --- the ministry ticket path (SIMULATED) ---------------------------------------------------------
+SIMULATED_TICKET = "محاكاة: لا ربط حقيقي بنظام الوزارة"
+TICKET_KINDS = {"housing_confirmation": "تأكيد السكن", "departure_request": "طلب المغادرة", "other": "أخرى"}
+LIAISON_OFFICER = "ضابط الاتصال"  # owns the parent ticket (owner's decision)
+SHORTFALL_REASONS = {
+    "in_hospital": "الحاج في المستشفى",
+    "did_not_arrive": "لم يصل الحاج",
+    "already_departed": "غادر الحاج",
+    "other": "سبب آخر",
+}
+TICKETS_TITLE = "تذاكر الوزارة"
+TICKET_OWNER = "صاحب التذكرة"
+TICKET_NUMBER = "رقم التذكرة"
+TICKET_KIND = "نوع التذكرة"
+TICKET_DEADLINE = "موعد الوزارة"
+TICKET_ROWS_HELP = "المراكز: رقم المركز وعدد حجاجه. موعد المركز اختياري، ولا يكون بعد موعد الوزارة. الصفوف الفارغة تُترك."
+CENTRE = "المركز"
+PILGRIMS_COUNT = "عدد الحجاج"
+CENTRE_DEADLINE = "موعد المركز"
+TICKET_SAVE = "سجّل التذكرة"
+OVERALL = "المجموع"
+TICKET_COMPLETE = "اكتملت: كل المراكز مغلقة"
+TICKET_OPEN = "لم تكتمل بعد"
+OPEN_PACK = "افتح ملف الرد"
+STEP_TICKET = "أنشئ تذكرة الوزارة التجريبية"
+RESOLVED_OF = "المحلول"
+CLOSURE = "الإغلاق"
+SHORTFALL = "العجز"
+RESOLVED_LABEL = "عدد المحلول من حجاج المركز"
+NOTE_LABEL = "ملاحظة قصيرة، بلا أسماء ولا أرقام هويات"
+RECORD_RESOLVED = "سجّل المحلول"
+CLOSE_WITH_SHORTFALL = "أغلق مع قصور مبرَّر"
+SHORTFALL_REASON = "سبب القصور"
+SUPERVISOR_PIN = "الرمز السري للمشرف"
+SUPERVISOR_PIN_NEEDED = "الإغلاق مع قصور يحتاج الرمز السري للمشرف. اكتبه في الخانة ثم أعد المحاولة."
+RESOLVED_SAVED = "سُجّل المحلول."
+SHORTFALL_CLOSED = "أُغلق المركز مع قصور مبرَّر، وسُجّل السبب ومن أغلق."
+TICKET_NOT_FOUND = "هذه التذكرة غير موجودة."
+PACK_TITLE = "ملف الرد على تذكرة الوزارة"
+PRINT_PACK = "اطبع الملف"
+ENTERED = "أُدخلت"
+UPDATES = "تحديثات المحلول"
+NO_UPDATES = "لا تحديث مسجَّل."
+PRINTED_AT = "طُبع الملف في"
+TICKET_ERRORS = {
+    "bad_deadline": "لم يُفهم الموعد. اختر التاريخ والوقت من الخانة ثم أعد الحفظ.",
+    "bad_number": "رقم التذكرة يُكتب بالحروف والأرقام و«-» و«/» فقط، وبحد أقصى 30 خانة. صحّحه ثم أعد الحفظ.",
+    "bad_kind": "نوع التذكرة غير معروف. اختر نوعاً من القائمة.",
+    "bad_centre": "رقم المركز يُكتب رقماً من 1 إلى 9999، بلا أسماء. صحّح الصف ثم أعد الحفظ.",
+    "bad_count": "عدد الحجاج يُكتب رقماً صحيحاً من 1 إلى 10000. صحّح الصف ثم أعد الحفظ.",
+    "duplicate_centre": "المركز مكتوب مرتين. اجمع عدده في صف واحد ثم أعد الحفظ.",
+    "no_rows": "لم يُكتب أي مركز. اكتب مركزاً واحداً على الأقل وعدد حجاجه.",
+    "row_after_ticket": "موعد المركز بعد موعد الوزارة. اجعله قبله أو اتركه فارغاً.",
+    "bad_resolved": "المحلول يُكتب رقماً صحيحاً من صفر إلى عدد حجاج المركز.",
+    "note_too_long": "الملاحظة أطول من 200 حرف. اختصرها ثم أعد الحفظ.",
+    "note_needed": "اختيار «سبب آخر» يحتاج ملاحظة قصيرة تشرح السبب.",
+    "bad_reason": "اختر سبب القصور من القائمة.",
+    "not_all_resolved": "لا يُغلق مركز قبل حلّ كل حجاجه. سجّل المحلول، أو أغلقه مع قصور مبرَّر من صفحة التشغيل.",
+    "ticket_card": "حالة مركز من تذكرة الوزارة تُتابع من صفحة التشغيل فقط.",
+}
+
+
 def count_text(reports: int) -> str:
     """How many reports one case holds: "بلاغان، حالة واحدة"."""
     if reports == 1:
@@ -227,3 +289,51 @@ def identified(company: str, hotel: str, room: str, supervisor: str) -> str:
 def notification(supervisor: str, company: str, at_hotel: str | None, case_id: int) -> str:
     where = f"عند مكتب الشركة في فندق {at_hotel}" if at_hotel else "عند أحد مكاتب الشركة"
     return f"إشعار ({SIMULATED}) إلى {supervisor}، مشرف شركة {company}: حاج من شركتكم تائه {where}. الحالة {case_id}."
+
+
+def ticket_label(number: str) -> str:
+    return f"تذكرة {number}"
+
+
+def ticket_type(kind: str) -> str:
+    return f"تذكرة الوزارة: {TICKET_KINDS[kind]}"
+
+
+def centre_place(centre: int) -> str:
+    return f"مركز ضيافة {centre}"
+
+
+def centre_head(centre: int) -> str:
+    """The owner of one centre's case (owner's decision): its head, whatever the ticket's kind."""
+    return f"رئيس مركز {centre}"
+
+
+def percent(value: float) -> str:
+    return f"{value:.1f}%"
+
+
+def progress_text(resolved: int, total: int, closure: float, shortfall: float) -> str:
+    return f"حُلّ {resolved} من {total} · الإغلاق {percent(closure)} · العجز {percent(shortfall)}"
+
+
+def pilgrims(count: int) -> str:
+    if count == 1:
+        return "حاج واحد"
+    if count == 2:
+        return "حاجّان"
+    if count <= 10:
+        return f"{count} حجاج"
+    return f"{count} حاجاً"
+
+
+def shortfall_text(short: int, reason: str) -> str:
+    """The justified-shortfall line of a centre. Never its note: notes stay off the big screen."""
+    return f"قصور مبرَّر: {pilgrims(short)} — {SHORTFALL_REASONS[reason]}"
+
+
+def ticket_opened(number: str, centres: int) -> str:
+    return f"سُجّلت {ticket_label(number)}، وفُتحت على اللوحة حالة لكل مركز: {centres}."
+
+
+def resolved_line(resolved: int, total: int) -> str:
+    return f"حُلّ {resolved} من {total}"

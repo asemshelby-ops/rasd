@@ -31,3 +31,15 @@ CARD_FILE = "mock_card.png"
 CARD_NAME = "ZAHID KARIM"
 CARD_VISA = "9990007788"
 CARD_MARKS = ("SPECIMEN", "نموذج تجريبي")
+
+# The ministry ticket of the scene (SIMULATED: no link to any ministry system). The number, the centres
+# and the counts are all invented. Each centre: (centre number, pilgrims, its own deadline in minutes
+# after the ticket is entered, or None for the ministry's). One centre is due after 2 minutes, so it is
+# in the overdue column by the time the presenter reaches it.
+TICKET_NUMBER = "تجريبية-0417"
+TICKET_KIND = "housing_confirmation"
+TICKET_HOURS = 6  # the ministry's deadline, after the ticket is entered
+TICKET_CENTRES = [
+    (101, 120, None), (102, 45, None), (103, 180, None), (104, 60, 2), (105, 35, None),
+    (106, 95, None), (107, 150, None), (108, 72, None), (109, 88, None),
+]  # fmt: skip

@@ -265,6 +265,10 @@ DEADLINE_MINUTES = {
 }
 DEADLINES_ARE_SAMPLE_DATA = True
 
+# SAMPLE VALUE (owner's answer of 5 December 2026): the priority of each centre's case of a ministry
+# ticket. Its deadline is the ministry's, typed in the form, not DEADLINE_MINUTES.
+TICKET_PRIORITY = "urgent"
+
 
 def priority_for(type: str, risks, stage: str, partial: bool = False) -> str:
     """The priority of a report: a code from schema.URGENCIES.

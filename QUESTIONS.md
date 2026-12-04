@@ -736,3 +736,43 @@ The owner numbered these 119 to 122. Those numbers were already used above
      Not changed, by owner decision: a phone that reported the same lost
      pilgrim (merged into the case) may send the card.
 
+
+## The ministry ticket path, build (5 December 2026, step 2)
+
+Build choices inside the approved design
+(`docs/superpowers/specs/2026-12-05-ministry-ticket-path-design.md`). Everything
+here is SIMULATED: no link to any ministry system.
+
+131. **One reason covers the whole shortfall** (N − X). The design left this
+     to me. A mix of reasons goes in the note of «سبب آخر».
+132. **The typed supervisor PIN.** It is not asked when the PIN is `off`,
+     which only the tests use. An empty box gets its own message and does not
+     count as a wrong try. A wrong PIN counts toward the same five-tries lock
+     as the PIN page (`check_typed_pin` in `app/main.py`), so five wrong tries
+     on the shortfall form also shut the PIN page for 60 seconds.
+133. **A centre's card cannot be acknowledged from the board.** The board shows
+     no buttons on it, and `/api/cases/N/acknowledge` answers 409. «قيد
+     المعالجة» comes only from an update with X > 0, so the record says who
+     resolved pilgrims, not who pressed a button. Confirm is not blocked: a
+     centre never waits for the supervisor, so confirm changes nothing visible.
+134. **X = N closes the centre at once**, in the same database transaction as
+     the update. A shortfall close on a centre with X = N therefore always
+     meets a closed centre and is refused with «هذه الحالة مغلقة من قبل». The
+     planned error «nothing short» was dropped because it could never happen.
+135. **The form checks only that X is a whole number** (Arabic digits
+     accepted). The store refuses X above N, because only the store knows N.
+136. **"Late" in the pack and on the operator page** counts from the close time
+     for a closed centre, and from now for an open one. A centre closed after
+     its deadline is printed «تجاوزت الموعد».
+137. **The progress line on the board uses the plain place style**, not the
+     merge stamp: green (`--done`) means merged or closed and nothing else.
+     The simulation label uses the replay label's style and sits just above
+     it, so both can show. No new colour, font or animation.
+138. **Entering a ticket needs the board name** saved on the operator page,
+     like every board action, and is signed by it. Without it nothing is entered.
+139. **Wording for the owner to confirm:** ticket kinds «تأكيد السكن»، «طلب
+     المغادرة»، «أخرى»; the plural in the shortfall line («حاج واحد»، «حاجّان»،
+     «5 حجاج»، «45 حاجاً»).
+140. **The scene's late centre is 104** (60 pilgrims, due 2 minutes after
+     entry). The scene ticket goes through the same checks as the form
+     (`enter_ticket`), so a scene that breaks a rule fails the same way.

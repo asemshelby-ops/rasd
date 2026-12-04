@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{{ copy.PACK_TITLE }}: {{ ticket.number }}{% endblock %}
+{% block body_class %}card-page{% endblock %}
+{# Built only from what was recorded: a step with no row in the record is not printed. Never a pilgrim's name. #}
+{% block main %}
+<p><span class="tag">{{ copy.SIMULATED_TICKET }}</span></p>
+<h1>{{ copy.PACK_TITLE }}: {{ copy.ticket_label(ticket.number) }}</h1>
+<p class="no-print"><button type="button" onclick="window.print()">{{ copy.PRINT_PACK }}</button> <a class="button" href="/operator">{{ copy.OPERATOR_TITLE }}</a></p>
+<dl>
+  <dt>{{ copy.TICKET_KIND }}</dt><dd>{{ ticket.kind_label }}</dd>
+  <dt>{{ copy.TICKET_DEADLINE }}</dt><dd>{{ ticket.deadline[:16] | replace("T", " ") }}</dd>
+  <dt>{{ copy.ENTERED }}</dt><dd>{{ ticket.created_at | replace("T", " ") }} · {{ ticket.created_by }}</dd>
+  <dt>{{ copy.TICKET_OWNER }}</dt><dd>{{ ticket.owner }}</dd>
+  <dt>{{ copy.OVERALL }}</dt><dd><b>{{ copy.progress_text(ticket.resolved, ticket.total, ticket.closure, ticket.shortfall) }}</b> · {{ copy.TICKET_COMPLETE if ticket.complete else copy.TICKET_OPEN }}</dd>
+</dl>
+
+{% for c in ticket.centres %}
+<section id="centre-{{ c.centre }}" aria-labelledby="centre-title-{{ c.centre }}">
+  <h2 id="centre-title-{{ c.centre }}">{{ c.place }} · {{ c.owner }}</h2>
+  <p>{{ copy.progress_text(c.resolved, c.total, c.closure, c.shortfall) }}</p>
+  <p>{{ copy.CENTRE_DEADLINE }}: {{ c.deadline[:16] | replace("T", " ") }}{% if c.late %} · <b>{{ copy.STATES.late }}</b>{% endif %}</p>
+  <h3>{{ copy.STEPS_TITLE }}</h3>
+  <ol>
+    {% for step in c.steps %}
+    <li>{{ copy.STEPS[step.step] }}: {% if step.skipped %}{{ copy.STEP_STATES.skipped }}{% else %}{{ step.at | replace("T", " ") }} · {{ step.who }}{% endif %}</li>
+    {% endfor %}
+  </ol>
+  <h3>{{ copy.UPDATES }}</h3>
+  {% for update in c.updates %}
+  <p>{{ update.at | replace("T", " ") }} · {{ update.who }} · {{ copy.resolved_line(update.resolved, c.total) }}{% if update.note %} · {{ update.note }}{% endif %}</p>
+  {% else %}
+  <p class="note">{{ copy.NO_UPDATES }}</p>
+  {% endfor %}
+  {% if c.shortfall_record %}
+  <p><b>{{ copy.shortfall_text(c.shortfall_record.short, c.shortfall_record.reason) }}</b>{% if c.shortfall_record.note %} · {{ c.shortfall_record.note }}{% endif %} · {{ c.shortfall_record.who }} · {{ c.shortfall_record.at | replace("T", " ") }}</p>
+  {% endif %}
+</section>
+{% endfor %}
+
+<p class="note">{{ copy.PRINTED_AT }} {{ printed_at | replace("T", " ") }}</p>
+{% endblock %}

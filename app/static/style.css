@@ -57,7 +57,7 @@ button:disabled { opacity: .6; cursor: progress; }
 .file-button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .file-button:focus-within { outline: 4px solid var(--text); outline-offset: 3px; }
 ::placeholder { color: var(--muted); opacity: 1; }
-input[type=text], input[type=password], select, textarea { padding: .4rem .6rem; min-height: 48px; border: 2px solid var(--text); border-radius: 10px; background: var(--card); }
+input[type=text], input[type=password], input[type=datetime-local], select, textarea { padding: .4rem .6rem; min-height: 48px; border: 2px solid var(--text); border-radius: 10px; background: var(--card); }
 /* A label that says "this part is not live or not real". Text colour on white: no meaning colour is used for it. */
 .tag, .banner, .corner-label { font-weight: 700; background: var(--card); color: var(--text); border: 2px solid var(--text); border-radius: 8px; padding: .1rem .6rem; display: inline-block; }
 .banner { display: block; text-align: center; font-size: 1.2rem; padding: .6rem; position: sticky; top: 0; z-index: 5; }
@@ -140,6 +140,7 @@ html.board-root { font-size: calc(16px * var(--board-scale, 1)); }
 @media (prefers-reduced-motion: reduce) { .case.just-merged { animation: none; } }
 .replay-corner { position: fixed; bottom: .8rem; inset-inline-start: .8rem; z-index: 6; margin: 0; font-size: 1.125rem; font-weight: 700;
   background: var(--text); color: #FFFFFF; border-radius: 8px; padding: .2rem .8rem; }
+.ticket-corner { bottom: 3.4rem; }  /* above the replay label when both show */
 .trial-corner { position: fixed; bottom: .8rem; inset-inline-end: .8rem; z-index: 6; margin: 0; font-size: 1rem; color: var(--muted); background: var(--bg); border: 1px solid var(--muted); border-radius: 8px; padding: .1rem .7rem; }
 .notifications { margin-top: 1.2rem; border-top: 2px solid var(--line); padding-top: .6rem; }
 .notification { font-size: 1.25rem; margin: .3rem 0; }
