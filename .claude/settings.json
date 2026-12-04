@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./data/holdout/**)",
+      "Edit(./data/holdout/**)",
+      "Bash(*data/holdout*)",
+      "Bash(*data\\holdout*)"
+    ]
+  }
+}
