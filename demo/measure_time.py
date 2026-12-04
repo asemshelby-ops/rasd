@@ -24,7 +24,12 @@ from datetime import datetime
 from pathlib import Path
 
 TARGET_SECONDS = 8
-REPORT_FILE = Path(__file__).resolve().parent.parent / "measurements" / "stage4_voice_to_board.txt"
+MEASUREMENTS_DIR = Path(__file__).resolve().parent.parent / "measurements"
+
+
+def report_file(now: datetime) -> Path:
+    """Each run gets its own file, so an older measurement is never overwritten."""
+    return MEASUREMENTS_DIR / f"{now:%Y-%m-%d_%H%M}_voice_to_board.txt"
 
 
 def measure_once(send, board, phase: float, clock=time.perf_counter, sleep=time.sleep, interval: float = 1.0, limit: float = 30.0) -> dict:
@@ -150,6 +155,7 @@ def main() -> None:
                 )
         server.should_exit = True
         thread.join(timeout=5)
+        app.state.store.db.close()  # Windows cannot remove the temporary folder while the file is open
 
     # The saved voice notes are known by their bytes, so their saved words are used and no
     # speech-to-text call is made: live speech to text is never part of this measurement.
@@ -158,9 +164,10 @@ def main() -> None:
     text = render(runs, speech_live, options.replay, cost_usd(DEFAULT_MODEL, spent["input"], spent["output"]), BOARD_REFRESH_SECONDS)
     print(text)
     if not options.replay:
-        REPORT_FILE.parent.mkdir(exist_ok=True)
-        REPORT_FILE.write_text(text + "\n", encoding="utf-8")
-        print(f"\nSaved to {REPORT_FILE}")
+        saved = report_file(datetime.now())
+        saved.parent.mkdir(exist_ok=True)
+        saved.write_text(text + "\n", encoding="utf-8")
+        print(f"\nSaved to {saved}")
 
 
 if __name__ == "__main__":

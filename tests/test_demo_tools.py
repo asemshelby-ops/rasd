@@ -4,9 +4,12 @@ No AI model and no network here.
 """
 
 import ipaddress
+import sys
+from datetime import datetime
 
 from cryptography import x509
 
+from demo import measure_time
 from demo.certificate import certificate_covers, make_certificate
 from demo.measure_time import TARGET_SECONDS, measure_once, render
 from demo.run import address_lines
@@ -84,6 +87,21 @@ def test_a_run_over_the_target_or_not_merged_fails_the_report():
     lost = [{"reply": 2.0, "board": None, "merged": False, "seconds": {"heard": 0.0, "read": 2.0, "total": 2.0}}]
     text = render(lost, speech_live=True, replay=False, cost=0.0)
     assert "لم تُدمج" in text and "ضمن الهدف" not in text
+
+
+def test_a_whole_replay_measurement_finishes_and_prints_its_report(monkeypatch, capsys):
+    # On Windows the temporary database cannot be removed while it is still open.
+    monkeypatch.setattr(sys, "argv", ["measure_time", "--replay", "--runs", "1"])
+    measure_time.main()
+    assert "التشغيل 1" in capsys.readouterr().out
+
+
+def test_each_measurement_is_saved_under_its_own_date_and_time_never_over_an_older_one():
+    first = measure_time.report_file(datetime(2026, 12, 5, 9, 7))
+    later = measure_time.report_file(datetime(2026, 12, 5, 14, 30))
+    assert first.parent.name == "measurements"
+    assert first.name == "2026-12-05_0907_voice_to_board.txt"
+    assert later != first and "stage4" not in first.name
 
 
 # --- a live transcriber that hears nothing falls back to the saved words ---------------------------------

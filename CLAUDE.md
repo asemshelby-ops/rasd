@@ -53,9 +53,8 @@ of the night are in `PROGRESS.md`. The measurements of 25 November (42 and 35 re
 **Voice-to-board time**: 2.59 to 3.78 seconds in three runs on one machine on
 4 December 2026 (`measurements/2026-12-04_voice_to_board.txt`; 2.39 to 3.16
 on 25 November), target under 8. Live speech to text and the upload from a
-phone were NOT part of it. On Windows, `python -m demo.measure_time` crashes
-at the end before printing (the open `measure.db` cannot be deleted), and it
-overwrites `measurements/stage4_voice_to_board.txt`.
+phone were NOT part of it. `python -m demo.measure_time` saves each run to
+its own file, `measurements/<date>_<time>_voice_to_board.txt`.
 
 **Not real yet. Say so whenever results are reported:**
 
