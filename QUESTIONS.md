@@ -741,7 +741,8 @@ The owner numbered these 119 to 122. Those numbers were already used above
 
 Build choices inside the approved design
 (`docs/superpowers/specs/2026-12-05-ministry-ticket-path-design.md`). Everything
-here is SIMULATED: no link to any ministry system.
+here is SIMULATED: no link to any ministry system. The owner approved 131 to 140 on
+5 December 2026, with one change to 139.
 
 131. **One reason covers the whole shortfall** (N − X). The design left this
      to me. A mix of reasons goes in the note of «سبب آخر».
@@ -770,9 +771,10 @@ here is SIMULATED: no link to any ministry system.
      it, so both can show. No new colour, font or animation.
 138. **Entering a ticket needs the board name** saved on the operator page,
      like every board action, and is signed by it. Without it nothing is entered.
-139. **Wording for the owner to confirm:** ticket kinds «تأكيد السكن»، «طلب
-     المغادرة»، «أخرى»; the plural in the shortfall line («حاج واحد»، «حاجّان»،
-     «5 حجاج»، «45 حاجاً»).
+139. **Wording** (owner's decision): ticket kinds «تأكيد السكن»، «طلب
+     الترحيل»، «أخرى». «طلب الترحيل» replaced «طلب المغادرة»: it is the
+     ministry monitoring centre's own wording. The plurals in the shortfall
+     line are approved («حاج واحد»، «حاجّان»، «5 حجاج»، «45 حاجاً»).
 140. **The scene's late centre is 104** (60 pilgrims, due 2 minutes after
      entry). The scene ticket goes through the same checks as the form
      (`enter_ticket`), so a scene that breaks a rule fails the same way.

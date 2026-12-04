@@ -330,6 +330,13 @@ Decided by the owner on 26 November 2026, after the morning report (built and te
   and drawn as skipped, never as done: the record is evidence. The board shows them on each card; the sender sees them
   under their own report (`/api/reports/N/status`, steps only, no names).
 
+- Ministry ticket path (SIMULATED, built 5 December 2026, `rasd/tickets.py`, decisions 131 to 140
+  approved): a ticket on the operator page becomes one case per centre (type `ministry_ticket`,
+  not in `rasd/schema.TYPES`), «حُلّ X من N», close with justified shortfall (typed supervisor PIN,
+  never counted as resolved), and a printable pack at `/operator/tickets/N/pack`. Design and
+  build notes: `docs/superpowers/specs/2026-12-05-ministry-ticket-path-design.md`,
+  `handover/02-ministry-ticket-build.md`.
+
 Not built: correcting the room on the phone before the report reaches the
 board, closing by uploading a photo, a QR code for the phone page, a button for
 the journey stage.

@@ -197,7 +197,7 @@ FOUND_IT_NOTE = "«لقيناها 👍» لم تُغلق شيئاً. الحال�
 
 # --- the ministry ticket path (SIMULATED) ---------------------------------------------------------
 SIMULATED_TICKET = "محاكاة: لا ربط حقيقي بنظام الوزارة"
-TICKET_KINDS = {"housing_confirmation": "تأكيد السكن", "departure_request": "طلب المغادرة", "other": "أخرى"}
+TICKET_KINDS = {"housing_confirmation": "تأكيد السكن", "departure_request": "طلب الترحيل", "other": "أخرى"}
 LIAISON_OFFICER = "ضابط الاتصال"  # owns the parent ticket (owner's decision)
 SHORTFALL_REASONS = {
     "in_hospital": "الحاج في المستشفى",

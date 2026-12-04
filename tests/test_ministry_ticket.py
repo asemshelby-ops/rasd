@@ -655,3 +655,8 @@ def test_the_progress_line_does_not_wear_the_merged_or_closed_colour(site):
     board = site.get("/board/fragment").text
     line = board.split("حُلّ 0 من 120")[0].rsplit("<p", 1)[1]
     assert "stamp" not in line  # .stamp is --done: merged or closed, and nothing else
+
+
+def test_the_ticket_kinds_use_the_monitoring_centres_own_words():
+    # Owner's decision of 5 December 2026 (QUESTIONS.md 139): «طلب الترحيل», the ministry centre's wording.
+    assert copy.TICKET_KINDS == {"housing_confirmation": "تأكيد السكن", "departure_request": "طلب الترحيل", "other": "أخرى"}
